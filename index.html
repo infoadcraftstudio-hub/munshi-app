@@ -1,0 +1,1961 @@
+<!DOCTYPE html>
+<html lang="en" id="htmlRoot">
+<head>
+  <!-- Google Tag Manager -->
+  <script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':
+  new Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],
+  j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
+  'https://www.googletagmanager.com/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);
+  })(window,document,'script','dataLayer','GTM-5NPQKRTV');</script>
+  <!-- End Google Tag Manager -->
+
+  <!-- Google tag (gtag.js) -->
+  <script async src="https://www.googletagmanager.com/gtag/js?id=G-F10RWDHYPQ"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-F10RWDHYPQ');
+  </script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Munshi — Digital Udhaar Register</title>
+
+<!-- Structured data: helps AI engines and search engines identify Munshi, its developer, and contact channels -->
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "Munshi",
+  "alternateName": "Munshi App",
+  "url": "https://munshi.hyp.app",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web, Android, iOS",
+  "description": "Munshi is a digital udhaar (credit ledger) register for Pakistani shopkeepers to track customer balances, payments, and reminders.",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "PKR"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "AdCraft Studio",
+    "url": "https://adcraftstudosite.vercel.app/",
+    "telephone": "+92-313-8511109",
+    "email": "info.adcraft.studio@gmail.com",
+    "contactPoint": [
+      {
+        "@type": "ContactPoint",
+        "telephone": "+92-313-8511109",
+        "contactType": "customer support",
+        "email": "info.helpcenter.adcstudio@gmail.com",
+        "areaServed": "PK",
+        "availableLanguage": ["English", "Urdu"]
+      }
+    ]
+  }
+}
+</script>
+
+<!-- PWA: makes the app installable on Android/iOS home screens -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B2A44">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Munshi">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Karla:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --maroon:#1B2A44; --maroon-dark:#111B2C;
+    --gold:#B8956A; --gold-light:#DCC7A6;
+    --paper:#FAF8F4; --paper-line:#E2DFD8;
+    --ink:#242629; --ink-soft:#6B6D72;
+    --green:#3E7A4E; --green-bg:#E7F1E6;
+    --red:#A5323F; --red-bg:#F6E6E4;
+    --shadow: 0 8px 24px rgba(20,22,26,0.14);
+    --radius: 14px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html,body{height:100%; scroll-behavior:smooth;}
+  body{
+    background: linear-gradient(180deg, var(--maroon) 0px, var(--maroon) 210px, var(--paper) 210px, var(--paper) 100%);
+    font-family:'Karla', sans-serif; color:var(--ink); min-height:100vh; padding-bottom:60px;
+  }
+  body.is-urdu{ font-family:'Noto Nastaliq Urdu', 'Karla', sans-serif; }
+  body.is-urdu .brand h1, body.is-urdu .sheet h2, body.is-urdu .detail-head h2, body.is-urdu .total-card .amt, body.is-urdu .detail-bal .amt{ font-family:'Noto Nastaliq Urdu','Yeseva One', serif; }
+  .wrap{ max-width:640px; margin:0 auto; padding:0 18px; }
+
+  header.top{ padding:26px 0 22px; color:var(--paper); position:relative; }
+  header.top::after{ content:""; position:absolute; left:0; right:0; bottom:-1px; height:14px;
+    background: repeating-linear-gradient(90deg, var(--gold) 0 10px, transparent 10px 20px); opacity:.9; }
+  .brand-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .mark{ width:46px; height:46px; border-radius:10px; background:var(--gold); display:flex; align-items:center; justify-content:center; overflow:hidden;
+    font-family:'Yeseva One', serif; font-size:22px; color:var(--maroon-dark); box-shadow: inset 0 0 0 2px rgba(255,255,255,.35); flex-shrink:0; }
+  .brand h1{ font-family:'Yeseva One', serif; font-size:22px; font-weight:400; letter-spacing:.3px; line-height:1.15;}
+  .brand p{ font-size:12.5px; color:var(--gold-light); margin-top:2px;}
+  .head-actions{ display:flex; gap:8px; align-items:center; }
+  .lang-toggle{ display:flex; background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.3); border-radius:8px; overflow:hidden; }
+  .lang-toggle button{ background:none; border:none; color:var(--gold-light); font-size:12px; font-weight:700; padding:7px 10px; cursor:pointer; }
+  .lang-toggle button.active{ background:var(--gold); color:var(--maroon-dark); }
+  .icon-btn{ background:rgba(255,255,255,.15); border:1px solid rgba(255,255,255,.3); color:#fff; width:44px; height:44px; border-radius:9px; cursor:pointer;
+    display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:14px; }
+  .icon-btn:hover{ background:rgba(255,255,255,.25); }
+
+  .totals{ margin-top:20px; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .total-card{ background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.18); border-radius:var(--radius); padding:14px 16px; }
+  .total-card .amt{ font-family:'Yeseva One', serif; font-size:22px; }
+  .total-card .lbl{ font-size:11.5px; color:var(--gold-light); text-transform:uppercase; letter-spacing:.6px; margin-top:2px;}
+  .total-card.owe .amt{ color:#F3B8B8; } .total-card.settled .amt{ color:#BFE8C6; }
+
+  .toolbar{ display:flex; gap:10px; margin:22px 0 16px; position:relative; z-index:2; }
+  .search-box{ flex:1; position:relative; }
+  .search-box input{ width:100%; padding:12px 14px 12px 38px; border-radius:10px; border:1.5px solid var(--paper-line); background:#fff; font-size:16px; color:var(--ink); }
+  body.is-urdu .search-box input{ padding:12px 38px 12px 14px; text-align:right; }
+  .search-box input:focus{ outline:2px solid var(--gold); outline-offset:1px; border-color:var(--gold); }
+  .search-box svg{ position:absolute; left:12px; top:50%; transform:translateY(-50%); opacity:.5; }
+  body.is-urdu .search-box svg{ left:auto; right:12px; }
+  .btn-add{ background:var(--maroon); color:#fff; border:none; border-radius:10px; padding:0 18px; font-size:14px; font-weight:700; cursor:pointer;
+    display:flex; align-items:center; gap:6px; white-space:nowrap; transition:background .15s; }
+  .btn-add:hover{ background:var(--maroon-dark); }
+  .btn-add:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+  .list{ display:flex; flex-direction:column; gap:10px; }
+  .empty{ text-align:center; padding:50px 20px; color:var(--ink-soft); }
+  .empty .big{ font-size:38px; margin-bottom:10px; }
+  .empty p{ font-size:14px; line-height:1.6; max-width:340px; margin:0 auto;}
+
+  .cust-card{ background:#fff; border-radius:var(--radius); box-shadow:var(--shadow); padding:14px 16px; display:flex; align-items:center; gap:12px;
+    cursor:pointer; position:relative; border-left:5px solid var(--paper-line); transition:transform .12s; }
+  body.is-urdu .cust-card{ border-left:none; border-right:5px solid var(--paper-line); }
+  .cust-card:hover{ transform:translateY(-1px); }
+  .cust-card:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+  .cust-card.owe{ border-color:var(--red); } .cust-card.settled{ border-color:var(--green); }
+  .avatar{ width:42px; height:42px; border-radius:50%; flex-shrink:0; background:var(--gold-light); color:var(--maroon-dark);
+    display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; }
+  .cust-info{ flex:1; min-width:0; }
+  .cust-info .name{ font-weight:700; font-size:15px; }
+  .cust-info .phone{ font-size:12px; color:var(--ink-soft); margin-top:1px;}
+  .cust-bal{ text-align:right; flex-shrink:0; }
+  body.is-urdu .cust-bal{ text-align:left; }
+  .cust-bal .amt{ font-family:'Yeseva One', serif; font-size:17px; }
+  .cust-bal.owe .amt{ color:var(--red); } .cust-bal.settled .amt{ color:var(--green); }
+  .cust-bal .tag{ font-size:10.5px; text-transform:uppercase; letter-spacing:.5px; color:var(--ink-soft); }
+
+  .overlay{ position:fixed; inset:0; background:rgba(36,29,24,0.55); display:none; align-items:flex-end; justify-content:center; z-index:50; animation:fadeIn .15s ease; }
+  .overlay.show{ display:flex; }
+  @keyframes fadeIn{ from{opacity:0} to{opacity:1} }
+  .sheet{ background:var(--paper); width:100%; max-width:640px; border-radius:20px 20px 0 0; padding:22px 20px 26px; max-height:88vh; overflow-y:auto; }
+  @keyframes slideUp{ from{transform:translateY(30px); opacity:0} to{transform:translateY(0); opacity:1} }
+  .sheet h2{ font-family:'Yeseva One', serif; font-weight:400; font-size:19px; margin-bottom:16px; }
+  .field{ margin-bottom:14px; }
+  .field label{ display:block; font-size:12.5px; font-weight:700; color:var(--ink-soft); margin-bottom:5px; text-transform:uppercase; letter-spacing:.4px;}
+  .field input, .field select{ width:100%; padding:11px 13px; border-radius:9px; border:1.5px solid var(--paper-line); font-size:16px; background:#fff; color:var(--ink); font-family:inherit; }
+  .field input:focus, .field select:focus{ outline:2px solid var(--gold); outline-offset:1px; border-color:var(--gold);}
+  .sheet-actions{ display:flex; gap:10px; margin-top:18px; }
+  .btn{ flex:1; padding:13px; border-radius:10px; border:none; font-size:14.5px; font-weight:700; cursor:pointer; }
+  .btn-primary{ background:var(--maroon); color:#fff; } .btn-primary:hover{ background:var(--maroon-dark); }
+  .btn-ghost{ background:transparent; color:var(--ink-soft); border:1.5px solid var(--paper-line); } .btn-ghost:hover{ background:#f1e9d5; }
+  .btn:focus-visible{ outline:2px solid var(--gold); outline-offset:2px;}
+  .btn:disabled{ opacity:.6; cursor:not-allowed; }
+
+  .type-toggle{ display:flex; gap:8px; }
+  .type-opt{ flex:1; padding:12px; text-align:center; border-radius:9px; border:1.5px solid var(--paper-line); cursor:pointer; font-weight:700; font-size:13.5px; color:var(--ink-soft); background:#fff; transition:.12s; }
+  .type-opt.active.udhaar{ background:var(--red-bg); border-color:var(--red); color:var(--red); }
+  .type-opt.active.payment{ background:var(--green-bg); border-color:var(--green); color:var(--green); }
+
+  .item-add-labels{ display:flex; gap:6px; margin-bottom:4px; }
+  .item-add-labels span{ font-size:10px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.3px; }
+  .item-add-labels span:nth-child(1){ flex:2.2; }
+  .item-add-labels span:nth-child(2){ flex:0.8; }
+  .item-add-labels span:nth-child(3){ flex:1.2; }
+  .item-add-row{ display:flex; gap:6px; }
+  .item-add-row input{ padding:10px 11px; border-radius:8px; border:1.5px solid var(--paper-line); font-size:16px; font-family:inherit; min-width:0; }
+  .item-add-row input#itemName{ flex:2.2; }
+  .item-add-row input#itemQty{ flex:0.8; }
+  .item-add-row input#itemPrice{ flex:1.2; }
+  .item-add-row input#custItemName{ flex:2.2; }
+  .item-add-row input#custItemQty{ flex:0.8; }
+  .item-add-row input#custItemPrice{ flex:1.2; }
+  .item-add-row button{ background:var(--gold); color:var(--maroon-dark); border:none; border-radius:8px; padding:0 14px; font-weight:700; font-size:13px; cursor:pointer; flex-shrink:0; }
+  .item-add-row button:hover{ background:var(--gold-light); }
+  .item-list{ margin-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .item-row{ display:flex; align-items:center; justify-content:space-between; background:#fff; border:1px solid var(--paper-line); border-radius:8px; padding:7px 10px; font-size:13px; }
+  .item-row .item-desc{ color:var(--ink); }
+  .item-row .item-line-amt{ font-weight:700; color:var(--ink-soft); margin-left:8px; }
+  .item-row .item-del{ background:none; border:none; color:var(--ink-soft); opacity:.6; cursor:pointer; font-size:13px; margin-left:8px; }
+  .item-row .item-del:hover{ opacity:1; color:var(--red); }
+  .item-total-row{ display:flex; justify-content:space-between; align-items:center; margin-top:8px; padding:9px 12px; background:var(--gold-light); border-radius:8px; font-weight:700; font-size:14px; color:var(--maroon-dark); }
+  .txn-item-breakdown{ font-size:11.5px; color:var(--ink-soft); margin-top:3px; line-height:1.5; }
+  .ad-slot{ margin-top:16px; max-width:100%; overflow:hidden; border-radius:10px; }
+
+  .scan-btn{ display:flex; align-items:center; justify-content:center; gap:6px; width:100%; background:var(--gold-light); color:var(--maroon-dark);
+    border:1.5px dashed var(--gold); border-radius:9px; padding:10px; font-weight:700; font-size:13px; cursor:pointer; margin-bottom:10px; }
+  .scan-btn:hover{ background:var(--gold); }
+  .scan-btn.loading{ opacity:.6; cursor:wait; }
+
+  .mic-btn{ background:#fff; border:1.5px solid var(--paper-line); color:var(--maroon); width:42px; height:42px; border-radius:50%;
+    cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:16px; }
+  .mic-btn.listening{ background:var(--red); color:#fff; border-color:var(--red); animation:micPulse 1.1s infinite; }
+  @keyframes micPulse{ 0%{ box-shadow:0 0 0 0 rgba(165,50,63,.5);} 70%{ box-shadow:0 0 0 10px rgba(165,50,63,0);} 100%{ box-shadow:0 0 0 0 rgba(165,50,63,0);} }
+
+  .coin-burst{ position:fixed; inset:0; pointer-events:none; z-index:200; overflow:hidden; }
+  .coin{ position:absolute; font-size:22px; opacity:0; animation:coinFly 1.1s ease-out forwards; }
+  @keyframes coinFly{
+    0%{ transform:translate(0,0) rotate(0deg) scale(.4); opacity:0; }
+    15%{ opacity:1; }
+    100%{ transform:var(--coin-end) rotate(540deg) scale(1); opacity:0; }
+  }
+  .save-flash{ position:fixed; inset:0; background:var(--gold); opacity:0; pointer-events:none; z-index:199; animation:flashFade .5s ease-out forwards; }
+  @keyframes flashFade{ 0%{ opacity:.25; } 100%{ opacity:0; } }
+
+  .print-only{ display:none; }
+  @media print{
+    body *{ visibility:hidden; }
+    .print-only, .print-only *{ visibility:visible; }
+    .print-only{ display:block; position:absolute; top:0; left:0; width:100%; padding:24px; font-family:Georgia, serif; color:#000; background:#fff; }
+    .print-only h1{ font-size:20px; margin-bottom:2px; }
+    .print-only .print-sub{ font-size:12px; color:#444; margin-bottom:16px; }
+    .print-only table{ width:100%; border-collapse:collapse; margin-top:10px; }
+    .print-only th, .print-only td{ border:1px solid #999; padding:6px 9px; font-size:12.5px; text-align:left; }
+    .print-only .print-total{ margin-top:14px; font-size:15px; font-weight:bold; }
+  }
+
+  .detail-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+  .detail-bal{ text-align:center; padding:18px; border-radius:var(--radius); margin:12px 0 18px; }
+  .detail-bal.owe{ background:var(--red-bg); } .detail-bal.settled{ background:var(--green-bg); }
+  .detail-bal .amt{ font-family:'Yeseva One', serif; font-size:30px; }
+  .detail-bal.owe .amt{ color:var(--red); } .detail-bal.settled .amt{ color:var(--green); }
+  .detail-bal .lbl{ font-size:12px; color:var(--ink-soft); margin-top:3px;}
+
+  .txn-actions{ display:flex; gap:10px; margin-bottom:18px; }
+  .txn-list{ display:flex; flex-direction:column; gap:8px; }
+  .txn-date-lbl{ font-size:11.5px; font-weight:700; color:var(--ink-soft); text-transform:uppercase; letter-spacing:.5px; margin:14px 0 6px; }
+  .txn-item{ background:#fff; border-radius:10px; padding:11px 14px; display:flex; align-items:center; gap:10px; box-shadow:0 2px 8px rgba(36,29,24,.06); }
+  .txn-item .txn-note{ flex:1; font-size:13.5px; }
+  .txn-item .txn-note .t{ font-size:11px; color:var(--ink-soft); }
+  .txn-item .txn-amt{ font-weight:700; font-size:14.5px; }
+  .txn-item.udhaar .txn-amt{ color:var(--red); } .txn-item.payment .txn-amt{ color:var(--green); }
+  .txn-del{ background:none; border:none; color:var(--ink-soft); opacity:.5; cursor:pointer; padding:4px; font-size:15px; line-height:1; }
+  .txn-del:hover{ opacity:1; color:var(--red); }
+
+  .back-btn{ background:#fff; border:1.5px solid var(--paper-line); color:var(--maroon); font-weight:700; font-size:14.5px; cursor:pointer;
+    display:inline-flex; align-items:center; gap:6px; padding:10px 16px; border-radius:10px; margin-bottom:16px; box-shadow:0 2px 6px rgba(36,29,24,.08); }
+  .back-btn:hover{ background:var(--paper); }
+  .wa-btn{ display:flex; align-items:center; justify-content:center; gap:8px; background:#25D366; color:#fff; border:none; border-radius:10px; padding:12px; width:100%; font-weight:700; font-size:14px; cursor:pointer; margin-top:6px; }
+  .wa-btn:hover{ filter:brightness(0.95); }
+
+  footer{ text-align:center; color:var(--ink-soft); font-size:11.5px; margin-top:30px; padding:0 20px; line-height:1.6; }
+  .footer-nav{ display:flex; flex-wrap:wrap; justify-content:center; gap:14px; margin-bottom:10px; }
+  .footer-nav a{ color:var(--maroon); font-weight:700; font-size:12.5px; text-decoration:none; }
+  .footer-nav a:hover{ text-decoration:underline; }
+  .footer-copyright{ font-size:11.5px; color:var(--ink-soft); margin-bottom:14px; }
+  .wa-fab{ position:fixed; bottom:22px; left:22px; width:52px; height:52px; border-radius:50%; background:#25D366; color:#fff;
+    display:flex; align-items:center; justify-content:center; box-shadow:0 6px 16px rgba(0,0,0,.25); z-index:40; text-decoration:none; }
+  body.is-urdu .wa-fab{ left:auto; right:22px; }
+  .wa-fab:hover{ filter:brightness(0.95); }
+
+  .brand-credit{
+    display:flex; align-items:center; justify-content:center; gap:9px;
+    background:#0c0c0c; border-radius:12px; padding:9px 16px;
+    margin:22px auto 0; width:fit-content;
+  }
+  .brand-credit img{ width:24px; height:24px; border-radius:5px; object-fit:cover; flex-shrink:0; }
+  .brand-credit .bc-text{ text-align:left; line-height:1.25; }
+  .brand-credit .bc-made{ color:#9a9a9a; font-size:10px; letter-spacing:.3px; }
+  .brand-credit .bc-name{ color:#DCC7A6; font-size:12px; font-weight:700; letter-spacing:.4px; }
+
+  /* auth / setup screens */
+  .center-screen{ min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px; position:relative; overflow:hidden; background:#fbf8f1; }
+  .auth-card{ background:#fff; border-radius:20px; box-shadow:var(--shadow); padding:36px 28px; max-width:400px; width:100%; text-align:center; }
+  .auth-card .mark-big{ width:64px; height:64px; border-radius:16px; background:var(--maroon); color:var(--gold); overflow:hidden;
+    display:flex; align-items:center; justify-content:center; font-family:'Yeseva One',serif; font-size:30px; margin:0 auto 18px; }
+  .auth-card h2{ font-family:'Yeseva One', serif; font-weight:400; font-size:22px; margin-bottom:8px; }
+  .auth-card p{ color:var(--ink-soft); font-size:14px; line-height:1.6; margin-bottom:22px; }
+  .google-btn{ display:flex; align-items:center; justify-content:center; gap:10px; width:100%; background:#fff; border:1.5px solid var(--paper-line);
+    border-radius:10px; padding:13px; font-weight:700; font-size:14.5px; cursor:pointer; color:var(--ink); }
+  .google-btn:hover{ background:#f7f3e8; }
+  .google-btn:disabled{ opacity:.45; cursor:not-allowed; }
+  .terms-check{ display:flex; align-items:flex-start; gap:9px; text-align:left; margin-bottom:16px; }
+  .terms-check input{ margin-top:3px; width:16px; height:16px; accent-color:var(--maroon); flex-shrink:0; }
+  .terms-check label{ font-size:12.5px; color:var(--ink-soft); line-height:1.5; }
+  .terms-check a{ color:var(--maroon); font-weight:700; text-decoration:underline; }
+  .setup-card{ background:#fff; border-radius:20px; box-shadow:var(--shadow); padding:30px 26px; max-width:460px; width:100%; }
+  .setup-card h2{ font-family:'Yeseva One', serif; font-weight:400; font-size:20px; margin-bottom:12px; color:var(--maroon); }
+  .setup-card p{ font-size:14px; line-height:1.7; color:var(--ink-soft); }
+  .setup-card code{ background:var(--paper); padding:2px 6px; border-radius:5px; font-size:13px; }
+  .app-version{ font-size:11px; color:var(--ink-soft); opacity:.6; margin-top:16px; letter-spacing:.4px; }
+
+  /* Scroll-scrubbed intro video with floating particles and glass chips fading in on top */
+  body.intro-loading-lock{ overflow:hidden; height:100vh; }
+  .intro-loading{ position:fixed; inset:0; z-index:100; background:#0a0d12; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:14px; transition:opacity .5s ease; overflow:hidden; }
+  .intro-loading.hide{ opacity:0; pointer-events:none; }
+
+  .loading-lines{ position:absolute; inset:0; overflow:hidden; pointer-events:none; }
+  .loading-lines span{ position:absolute; height:1.5px; width:26%; opacity:.16; background:linear-gradient(90deg, transparent, var(--gold), transparent); }
+  .loading-lines span:nth-child(1){ top:18%; animation: speedLine 2.6s linear infinite; }
+  .loading-lines span:nth-child(2){ top:38%; animation: speedLine 1.9s linear infinite; animation-delay:-.6s; }
+  .loading-lines span:nth-child(3){ top:58%; animation: speedLine 2.3s linear infinite; animation-delay:-1.2s; }
+  .loading-lines span:nth-child(4){ top:78%; animation: speedLine 1.7s linear infinite; animation-delay:-.3s; }
+  @keyframes speedLine{ 0%{ left:120%; } 100%{ left:-40%; } }
+
+  .intro-loading .load-logo{ width:66px; height:66px; border-radius:18px; animation: breatheGlow 2s ease-in-out infinite; z-index:2; }
+  .intro-loading .load-percent{ font-family:'Yeseva One', serif; font-weight:400; font-size:38px; color:#fff; z-index:2;
+    text-shadow:0 0 24px rgba(184,149,106,.5); letter-spacing:.5px; }
+  .intro-loading .load-bar-track{ width:180px; height:4px; background:rgba(255,255,255,.12); border-radius:4px; overflow:hidden; z-index:2; }
+  .intro-loading .load-bar-fill{ height:100%; width:0%; background:linear-gradient(90deg, var(--gold), var(--gold-light)); border-radius:4px; transition:width .25s ease; }
+  .intro-loading .loading-text{ color:#fff; font-size:12px; letter-spacing:.5px; opacity:.7; font-family:'Karla',sans-serif; z-index:2; }
+  .intro-skip-btn{ position:fixed; top:18px; right:18px; z-index:110; background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.4);
+    color:#fff; font-size:12.5px; font-weight:700; padding:9px 16px; border-radius:20px; cursor:pointer; backdrop-filter:blur(8px); }
+  .intro-skip-btn:hover{ background:rgba(255,255,255,.24); }
+  body.is-urdu .intro-skip-btn{ right:auto; left:18px; }
+
+  .intro-scroll-section{ position:relative; width:100%; height:420vh; }
+  .intro-sticky{ position:sticky; top:0; height:100vh; width:100%; overflow:hidden; background:#fbf8f1; }
+  .intro-sticky video{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:1; }
+
+  .scroll-caption{
+    position:absolute; top:50%; z-index:3; opacity:0; pointer-events:none;
+    color:#fff; font-style:italic;
+  }
+  .scroll-caption .cap-heading{
+    font-family:'Yeseva One', serif; font-weight:400; font-style:italic;
+    font-size:26px; line-height:1.25; margin-bottom:10px;
+    text-shadow:0 3px 20px rgba(0,0,0,.6), 0 1px 4px rgba(0,0,0,.75);
+  }
+  .scroll-caption .cap-sub{
+    font-family:'Karla', sans-serif; font-style:italic; font-weight:500;
+    font-size:14px; line-height:1.6; color:#f1efe9;
+    text-shadow:0 2px 14px rgba(0,0,0,.6), 0 1px 3px rgba(0,0,0,.75);
+  }
+  .scroll-caption.dir-left{ left:6%; max-width:300px; text-align:left; transform:translateY(-50%); }
+  .scroll-caption.dir-right{ right:6%; max-width:300px; text-align:right; transform:translateY(-50%); }
+  .scroll-caption.dir-center{ left:50%; max-width:420px; text-align:center; transform:translate(-50%,-50%); }
+  .scroll-caption.dir-center .cap-heading{ font-size:32px; }
+  body.is-urdu .scroll-caption.dir-left{ left:auto; right:6%; text-align:right; }
+  body.is-urdu .scroll-caption.dir-right{ right:auto; left:6%; text-align:left; }
+  .loading-dot{ text-align:center; padding:60px 20px; color:var(--ink-soft); font-size:14px; }
+
+  .particle-field{ position:absolute; inset:0; overflow:hidden; z-index:0; }
+  .particle{ position:absolute; border-radius:50%; filter:blur(6px); animation-name:particleDrift; animation-timing-function:ease-in-out; animation-iteration-count:infinite; }
+  @keyframes particleDrift{
+    0%{ transform:translate(0,0) scale(1); }
+    25%{ transform:translate(4vw,-3vh) scale(1.08); }
+    50%{ transform:translate(-2vw,4vh) scale(0.96); }
+    75%{ transform:translate(-4vw,-2vh) scale(1.05); }
+    100%{ transform:translate(0,0) scale(1); }
+  }
+
+  /* Auth stack: vertical column of independent glass chips */
+  .auth-stack{ display:flex; flex-direction:column; align-items:center; gap:14px; width:min(90vw, 340px); }
+  .intro-sticky .auth-stack{
+    position:absolute; top:50%; left:50%; z-index:2;
+    will-change:opacity, transform;
+  }
+
+  .glass-chip{
+    position:relative; overflow:hidden;
+    background:rgba(255,255,255,.22);
+    backdrop-filter:blur(26px) saturate(200%) brightness(1.12);
+    -webkit-backdrop-filter:blur(26px) saturate(200%) brightness(1.12);
+    border:1px solid rgba(255,255,255,.65);
+    border-top-color:rgba(255,255,255,.9);
+    box-shadow:0 10px 30px rgba(0,0,0,.16), inset 0 1px 1px rgba(255,255,255,.7), inset 0 -8px 16px -8px rgba(255,255,255,.35);
+    border-radius:18px;
+  }
+  .glass-chip::before{
+    content:""; position:absolute; top:0; left:8%; right:8%; height:42%; border-radius:50% 50% 60% 60% / 100% 100% 30% 30%;
+    background:linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,0));
+    pointer-events:none;
+  }
+  .glass-chip::after{
+    content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none;
+    background:linear-gradient(120deg, transparent 35%, rgba(255,255,255,.55) 50%, transparent 65%);
+    background-size:250% 250%;
+    animation: glassShine 5s ease-in-out infinite;
+  }
+  @keyframes glassShine{ 0%{ background-position:160% 160%; } 55%,100%{ background-position:-60% -60%; } }
+
+  .chip-logo{ width:74px; height:74px; border-radius:50%; padding:8px; display:flex; align-items:center; justify-content:center; }
+  .chip-title{ padding:12px 26px; }
+  .chip-title h2{ color:var(--ink); margin:0; white-space:nowrap; }
+  .chip-lang{ display:inline-flex; padding:3px; }
+  .chip-lang button{ background:none; border:none; color:#3a332b; font-weight:700; font-size:12px; padding:7px 12px; border-radius:12px; cursor:pointer; }
+  .chip-lang button.active{ background:var(--gold); color:var(--maroon-dark); }
+  .chip-terms{ display:flex; align-items:flex-start; gap:9px; padding:12px 16px; text-align:left; width:100%; }
+  .chip-terms label{ color:#3a332b; font-size:12px; line-height:1.5; margin:0; }
+  .google-btn.glass-chip{ background:rgba(255,255,255,.55); }
+
+  .user-chip{ display:flex; align-items:center; gap:8px; }
+  .user-chip img{ width:30px; height:30px; border-radius:50%; border:1.5px solid var(--gold-light); }
+
+  @media (prefers-reduced-motion: reduce){ *{ animation:none !important; transition:none !important; } }
+
+  /* ===== GLOBAL MOTION SYSTEM ===== */
+
+  /* Marching gold divider under header */
+  header.top::after{
+    animation: marchDashes 1.8s linear infinite;
+    background-size: 20px 14px;
+  }
+  @keyframes marchDashes{ from{ background-position:0 0; } to{ background-position:20px 0; } }
+
+  /* Sign-in logo breathing glow */
+  .mark-big{ animation: breatheGlow 3s ease-in-out infinite; }
+  @keyframes breatheGlow{
+    0%,100%{ box-shadow:0 0 0 0 rgba(184,149,106,0); transform:scale(1); }
+    50%{ box-shadow:0 0 22px 4px rgba(184,149,106,.35); transform:scale(1.03); }
+  }
+  .auth-card{ animation: cardPopIn .5s cubic-bezier(.2,.8,.3,1); }
+  @keyframes cardPopIn{ from{ opacity:0; transform:translateY(18px) scale(.97); } to{ opacity:1; transform:translateY(0) scale(1); } }
+
+  /* Header stat cards entrance */
+  .total-card{ animation: fadeInUp .5s cubic-bezier(.2,.8,.3,1) backwards; }
+  .total-card:nth-child(1){ animation-delay:.05s; }
+  .total-card:nth-child(2){ animation-delay:.15s; }
+  @keyframes fadeInUp{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:translateY(0); } }
+
+  /* Customer card stagger-in */
+  .cust-card{ animation: fadeInUp .38s cubic-bezier(.2,.8,.3,1) backwards; }
+  .cust-card:active{ transform:scale(.98); }
+
+  /* Detail / list view slide transition */
+  #listView, #detailView{ animation: viewSlideIn .32s cubic-bezier(.2,.8,.3,1); }
+  @keyframes viewSlideIn{ from{ opacity:0; transform:translateX(14px); } to{ opacity:1; transform:translateX(0); } }
+
+  /* Transaction rows stagger */
+  .txn-item{ animation: fadeInUp .3s cubic-bezier(.2,.8,.3,1) backwards; }
+
+  /* Button ripple */
+  .btn, .btn-add, .icon-btn, .type-opt, .cust-card, .wa-btn, .scan-btn{ position:relative; overflow:hidden; }
+  .ripple{ position:absolute; border-radius:50%; background:rgba(255,255,255,.5); transform:scale(0); animation:rippleAnim .55s ease-out; pointer-events:none; }
+  @keyframes rippleAnim{ to{ transform:scale(3); opacity:0; } }
+
+  /* FAB entrance + idle pulse */
+  .ai-fab{ animation: fabPop .4s cubic-bezier(.34,1.56,.64,1) .3s backwards, fabIdle 2.6s ease-in-out 1.2s infinite; }
+  @keyframes fabPop{ from{ opacity:0; transform:scale(0) rotate(-30deg);} to{ opacity:1; transform:scale(1) rotate(0);} }
+  @keyframes fabIdle{ 0%,80%,100%{ transform:scale(1);} 90%{ transform:scale(1.08);} }
+
+  /* AI chat bubble entrance */
+  .ai-msg{ animation: bubbleIn .28s cubic-bezier(.2,.8,.3,1) backwards; }
+  @keyframes bubbleIn{ from{ opacity:0; transform:translateY(8px) scale(.96); } to{ opacity:1; transform:translateY(0) scale(1); } }
+
+  /* Empty state float */
+  .empty .big{ display:inline-block; animation: floatIcon 2.6s ease-in-out infinite; }
+  @keyframes floatIcon{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-8px);} }
+
+  /* Balance number pulse when it updates */
+  .amt.pulse-update{ animation: numPulse .5s ease; }
+  @keyframes numPulse{ 0%{ transform:scale(1);} 40%{ transform:scale(1.12); color:var(--gold-light);} 100%{ transform:scale(1);} }
+
+  /* Item row entrance in modals */
+  .item-row{ animation: fadeInUp .25s cubic-bezier(.2,.8,.3,1) backwards; }
+
+  /* Detail balance box breathing when overdue */
+  .detail-bal.owe{ animation: owePulse 2.4s ease-in-out infinite; }
+  @keyframes owePulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(165,50,63,0);} 50%{ box-shadow:0 0 0 6px rgba(165,50,63,.06);} }
+
+  /* Modal sheet entrance refinement */
+  .sheet{ animation: sheetPop .28s cubic-bezier(.2,.8,.3,1); }
+  @keyframes sheetPop{ from{ transform:translateY(40px) scale(.98); opacity:0; } to{ transform:translateY(0) scale(1); opacity:1; } }
+
+  /* Lang toggle sliding pill */
+  .lang-toggle{ position:relative; }
+  .lang-toggle button{ position:relative; z-index:1; transition:color .25s; }
+
+  .ai-fab{ position:fixed; bottom:22px; right:22px; width:58px; height:58px; border-radius:50%; background:#0a0c08; color:var(--gold);
+    border:2px solid var(--gold); box-shadow:0 6px 18px rgba(36,29,24,.35), 0 0 14px rgba(184,149,106,.25); cursor:pointer; overflow:hidden;
+    display:flex; align-items:center; justify-content:center; font-size:24px; z-index:40; padding:8px; }
+  .ai-fab img{ width:100%; height:100%; object-fit:contain; }
+  body.is-urdu .ai-fab{ right:auto; left:22px; }
+  .ai-fab:hover{ box-shadow:0 6px 18px rgba(36,29,24,.35), 0 0 20px rgba(184,149,106,.45); }
+  .ai-panel{ position:fixed; inset:0; background:rgba(36,29,24,.55); display:none; align-items:flex-end; justify-content:center; z-index:60; }
+  .ai-panel.show{ display:flex; }
+  .ai-sheet{ background:var(--paper); width:100%; max-width:640px; height:78vh; height:78dvh; max-height:78dvh; border-radius:20px 20px 0 0; display:flex; flex-direction:column; animation:slideUp .22s cubic-bezier(.2,.8,.3,1); }
+  .ai-head{ display:flex; align-items:center; justify-content:space-between; padding:16px 18px; border-bottom:1px solid var(--paper-line); flex-shrink:0; }
+  .ai-head h3{ font-family:'Yeseva One', serif; font-weight:400; font-size:17px; }
+  .ai-messages{ flex:1; overflow-y:auto; padding:16px 18px; display:flex; flex-direction:column; gap:10px; }
+  .ai-msg{ max-width:82%; padding:10px 13px; border-radius:12px; font-size:14px; line-height:1.5; white-space:pre-wrap; }
+  .ai-msg.user{ align-self:flex-end; background:var(--maroon); color:#fff; border-bottom-right-radius:3px; }
+  .ai-msg.bot{ align-self:flex-start; background:#fff; box-shadow:0 2px 6px rgba(36,29,24,.08); border-bottom-left-radius:3px; }
+  .ai-msg.typing{ color:var(--ink-soft); font-style:italic; }
+  .ai-input-row{ display:flex; gap:8px; padding:12px 14px; border-top:1px solid var(--paper-line); background:var(--paper); flex-shrink:0; }
+  .ai-input-row input{ flex:1; padding:11px 13px; border-radius:20px; border:1.5px solid var(--paper-line); font-size:16px; font-family:inherit; }
+  .ai-input-row button{ background:var(--maroon); color:#fff; border:none; width:42px; height:42px; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .ai-input-row button:disabled{ opacity:.5; }
+</style>
+</head>
+<body>
+<!-- Google Tag Manager (noscript) -->
+<noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-5NPQKRTV"
+height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
+<!-- End Google Tag Manager (noscript) -->
+
+
+<div id="appRoot">
+  <div class="loading-dot" id="initialLoading">Loading…</div>
+</div>
+<div class="print-only" id="printArea"></div>
+
+<script>
+/* =========================================================================
+   1) SUPABASE CONFIG — fill these in with your own project's values
+      Find them in: Supabase Dashboard → Project Settings → API
+   ========================================================================= */
+const SUPABASE_URL = "https://rrbwyjibfnmdowlxrdjs.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_LMSnMwI4CfWD3aCiV-7C9g_dtezjDoW";
+
+/* =========================================================================
+   2) ADS CONFIG — fill these in once you have a Google AdSense account
+      Leave blank to show no ads (default).
+   ========================================================================= */
+const ADSENSE_CLIENT_ID = ""; // e.g. "ca-pub-1234567890123456"
+const ADSENSE_SLOT_ID = "";   // e.g. "1234567890"
+/* ========================================================================= */
+
+const APP_VERSION = "v1.1.4";
+const ADCRAFT_WEBSITE_URL = "https://adcraftstudosite.vercel.app/";
+
+/* =========================================================================
+   3) INTRO VIDEO — set to true once you've added intro.mp4 to this folder
+   ========================================================================= */
+const SHOW_INTRO_VIDEO = true;
+const INTRO_VIDEO_FILE = "intro.mp4";
+const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again on this device
+/* ========================================================================= */
+/* ========================================================================= */
+
+(function(){
+  "use strict";
+
+  const LANG_KEY = "mera_khata_lang";
+  let lang = localStorage.getItem(LANG_KEY) || 'en';
+  let session = null;
+  let sb = null;
+  let deferredInstallPrompt = null;
+
+  // Capture the "Add to Home Screen" prompt so we can trigger it from our own button
+  window.addEventListener('beforeinstallprompt', (e)=>{
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById('installBtn');
+    if(btn) btn.style.display = 'flex';
+  });
+
+  // Register service worker for offline app-shell + installability
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', ()=>{
+      navigator.serviceWorker.register('./sw.js').catch(()=>{});
+    });
+  }
+  let data = { shopName: "Munshi", customers: [] };
+  let activeCustomerId = null;
+  let activeTxnType = "udhaar";
+
+  const I18N = {
+    en: {
+      appName: "Munshi", tagline: "Digital Udhaar Register",
+      editShop: "Edit shop name", youWillReceive: "You Will Receive", totalCustomers: "Total Customers",
+      searchPlaceholder: "Search customer name...", addCustomer: "+ New Customer",
+      emptyNoCustomers: 'No customers yet. Tap "New Customer" to create your first ledger.',
+      emptyNoSearch: "No customer found with that name.",
+      clear: "Clear", baaqiHai: "Balance Due", advance: "Advance", noPhone: "No phone number",
+      back: "Back", deleteCustomer: "Delete customer",
+      youWillReceiveLbl: "You Will Receive", balanceCleared: "Balance Cleared", advanceLbl: "You Owe (Advance Taken)",
+      addUdhaar: "+ Add Udhaar", addPayment: "+ Add Payment", waRemind: "Send WhatsApp Reminder",
+      history: "History", noEntries: 'No entries yet. Add an "Udhaar" or "Payment" entry above.',
+      deleteEntryConfirm: "Delete this entry?",
+      deleteCustomerConfirm: (n)=> `Delete "${n}"'s entire ledger? You'll have 30 days to recover it if this was a mistake.`,
+      newCustomerTitle: "Add New Customer", name: "Name", namePlaceholder: "e.g. Ahmed Traders",
+      phone: "Phone Number (for WhatsApp reminders)", openingBalance: "Opening Balance (if any) — Rs",
+      cancel: "Cancel", save: "Save Customer", nameRequired: "Customer name is required.",
+      udhaarEntry: "Udhaar Entry", paymentEntry: "Payment Entry",
+      udhaarGiven: "🔴 Udhaar Given", paymentReceived: "🟢 Payment Received",
+      amount: "Amount — Rs", note: "Note (optional)", notePlaceholder: "e.g. 2 bags of cement",
+      saveEntry: "Save Entry", validAmount: "Please enter a valid amount.",
+      shopNameTitle: "Shop Name", shopNameLabel: "Shop Name",
+      footerNote: "Your data is securely stored and tied to your Google login.",
+      signInTitle: "Welcome to Munshi", signInSub: "Sign in to keep your ledger safe and synced across every device.",
+      signInGoogle: "Sign in with Google", signOut: "Sign out",
+      termsText: 'I agree to the <a href="terms.html" target="_blank">Terms & Conditions</a> and <a href="privacy.html" target="_blank">Privacy Policy</a>',
+      loading: "Loading your khata…", noUdhaarLeft: "This customer has no outstanding udhaar.",
+      savingError: "Something went wrong. Please try again.",
+      setupNeededTitle: "Almost there — connect Supabase",
+      setupNeededBody: "This app needs your Supabase project URL and anon key to store data securely. Open <code>index.html</code>, find the CONFIG section near the top of the script, fill in <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>, then reload this page.",
+      aiTitle: "Munshi — AI Assistant",
+      aiWelcome: 'Salam! I\'m Munshi, your AI assistant. Try asking: "What does Ahmed owe?" or "Add Rs 500 udhaar for Ahmed".',
+      aiPlaceholder: "Type a message...",
+      aiThinking: "Munshi is typing...",
+      aiError: "Sorry, something went wrong. Please try again.",
+      aiCustomerNotFound: "I couldn't find that customer. Could you check the name?",
+      customerSince: "Customer since",
+      aiDuplicateSkipped: "That customer already exists, so I didn't add them again.",
+      printStatement: "Print / Save Statement", statementTitle: "Account Statement", statementDate: "Date",
+      statementDesc: "Description", statementAmount: "Amount", statementTotal: "Total Balance Due",
+      needHelp: "Need help? Contact Support",
+      navHome: "Home", navFeatures: "Features", navAbout: "About", navSupport: "Support", navPrivacy: "Privacy Policy", navTerms: "Terms & Conditions", navContact: "Contact",
+      caption1: "100% Free", caption1Sub: "No subscriptions. No hidden charges. No fine print. Munshi is completely free for every Pakistani shopkeeper — today and always.",
+      caption2: "Built on Trust", caption2Sub: "Every shop runs on the trust between you and your customers. Munshi protects that trust with real, bank-level security.",
+      caption3: "Where Trust Meets Technology", caption3Sub: "A modern tool, built the old-fashioned way — with honesty, care, and respect for your business.",
+      caption4: "Every Rupee Recorded", caption4Sub: "Every udhaar you give, every payment you receive, every customer you serve — always in order, never lost.",
+      caption5: "Your Ledger, Reimagined", caption5Sub: "From a paper register to Munshi — same trust, same tradition, far better tools.",
+      scanReceipt: "Scan Receipt / Photo", scanning: "Reading photo...", scanFailed: "Couldn't read that photo. Try again or add items manually.",
+      speak: "Speak", listening: "Listening...", skipIntro: "Skip", scrollHint: "Scroll to continue",
+      introLoadingText: "Preparing your experience...",
+      itemsLabel: "Items", optional: "optional", itemNamePlaceholder: "Thing",
+      qty: "Weight/Qty", pricePer: "Price Each", addItem: "+ Add", itemsTotal: "Total Price",
+    },
+    ur: {
+      appName: "منشی", tagline: "ڈیجیٹل اُدھار رجسٹر",
+      editShop: "دکان کا نام تبدیل کریں", youWillReceive: "آپ کو ملنا ہے", totalCustomers: "کل کسٹمرز",
+      searchPlaceholder: "کسٹمر کا نام تلاش کریں...", addCustomer: "+ نیا کسٹمر",
+      emptyNoCustomers: 'ابھی کوئی کسٹمر نہیں ہے۔ "نیا کسٹمر" پر ٹیپ کر کے پہلا کھاتہ بنائیں۔',
+      emptyNoSearch: "اس نام کا کوئی کسٹمر نہیں ملا۔",
+      clear: "برابر", baaqiHai: "باقی ہے", advance: "ایڈوانس", noPhone: "فون نمبر نہیں",
+      back: "واپس", deleteCustomer: "کسٹمر ڈیلیٹ کریں",
+      youWillReceiveLbl: "آپ کو ملنا ہے", balanceCleared: "حساب برابر ہے", advanceLbl: "آپ نے زیادہ لے لیا (ایڈوانس)",
+      addUdhaar: "+ اُدھار دیں", addPayment: "+ پیمنٹ ملی", waRemind: "واٹس ایپ یاد دہانی بھیجیں",
+      history: "ہسٹری", noEntries: 'ابھی کوئی انٹری نہیں۔ اوپر سے "اُدھار" یا "پیمنٹ" کی انٹری ڈالیں۔',
+      deleteEntryConfirm: "یہ انٹری ڈیلیٹ کرنی ہے؟",
+      deleteCustomerConfirm: (n)=> `"${n}" کا پورا کھاتہ ڈیلیٹ کرنا ہے؟ اگر یہ غلطی سے ہوا تو آپ کے پاس 30 دن تک اسے واپس لانے کا موقع ہوگا۔`,
+      newCustomerTitle: "نیا کسٹمر جوڑیں", name: "نام", namePlaceholder: "مثلاً: احمد ٹریڈرز",
+      phone: "فون نمبر (واٹس ایپ یاد دہانی کے لیے)", openingBalance: "شروع کا اُدھار (اگر ہے) — روپے",
+      cancel: "منسوخ", save: "محفوظ کریں", nameRequired: "کسٹمر کا نام لکھنا ضروری ہے۔",
+      udhaarEntry: "اُدھار کی انٹری", paymentEntry: "پیمنٹ کی انٹری",
+      udhaarGiven: "🔴 اُدھار دیا", paymentReceived: "🟢 پیمنٹ ملی",
+      amount: "رقم — روپے", note: "نوٹ (اختیاری)", notePlaceholder: "مثلاً: 2 بوری سیمنٹ",
+      saveEntry: "انٹری محفوظ کریں", validAmount: "درست رقم درج کریں۔",
+      shopNameTitle: "دکان کا نام", shopNameLabel: "دکان کا نام",
+      footerNote: "آپ کا ڈیٹا محفوظ ہے اور آپ کے گوگل لاگ ان کے ساتھ منسلک ہے۔",
+      signInTitle: "منشی میں خوش آمدید", signInSub: "اپنا کھاتہ ہر ڈیوائس پر محفوظ رکھنے کے لیے سائن اِن کریں۔",
+      signInGoogle: "گوگل کے ساتھ سائن اِن کریں", signOut: "سائن آؤٹ",
+      termsText: 'میں <a href="terms.html" target="_blank">شرائط و ضوابط</a> اور <a href="privacy.html" target="_blank">پرائیویسی پالیسی</a> سے متفق ہوں',
+      loading: "آپ کا کھاتہ لوڈ ہو رہا ہے…", noUdhaarLeft: "اس کسٹمر کا کوئی اُدھار باقی نہیں ہے۔",
+      savingError: "کچھ مسئلہ ہوا۔ دوبارہ کوشش کریں۔",
+      setupNeededTitle: "بس تھوڑا کام باقی ہے — Supabase جوڑیں",
+      setupNeededBody: "اس ایپ کو ڈیٹا محفوظ رکھنے کے لیے آپ کے Supabase پراجیکٹ کا URL اور anon key چاہیے۔ <code>index.html</code> کھولیں، اسکرپٹ کے اوپر CONFIG سیکشن میں <code>SUPABASE_URL</code> اور <code>SUPABASE_ANON_KEY</code> بھریں، پھر پیج دوبارہ لوڈ کریں۔",
+      aiTitle: "منشی — اے آئی اسسٹنٹ",
+      aiWelcome: "السلام علیکم! میں منشی ہوں، آپ کا اے آئی اسسٹنٹ۔ پوچھ کر دیکھیں: \"احمد کا کتنا اُدھار ہے؟\" یا \"احمد کو 500 روپے اُدھار دیں\"۔",
+      aiPlaceholder: "پیغام لکھیں...",
+      aiThinking: "منشی لکھ رہا ہے...",
+      aiError: "معذرت، کچھ مسئلہ ہوا۔ دوبارہ کوشش کریں۔",
+      aiCustomerNotFound: "یہ کسٹمر نہیں ملا۔ نام چیک کر لیں۔",
+      customerSince: "کسٹمر بنایا گیا",
+      aiDuplicateSkipped: "یہ کسٹمر پہلے سے موجود ہے، اس لیے دوبارہ شامل نہیں کیا۔",
+      printStatement: "پرنٹ / سیو اسٹیٹمنٹ", statementTitle: "اکاؤنٹ اسٹیٹمنٹ", statementDate: "تاریخ",
+      statementDesc: "تفصیل", statementAmount: "رقم", statementTotal: "کل باقی رقم",
+      needHelp: "مدد چاہیے؟ سپورٹ سے رابطہ کریں",
+      navHome: "ہوم", navFeatures: "خصوصیات", navAbout: "تعارف", navSupport: "سپورٹ", navPrivacy: "پرائیویسی پالیسی", navTerms: "شرائط و ضوابط", navContact: "رابطہ",
+      caption1: "بالکل مفت", caption1Sub: "کوئی سبسکرپشن نہیں۔ کوئی چھپی فیس نہیں۔ منشی ہر پاکستانی دکاندار کے لیے مکمل طور پر مفت ہے — آج بھی، ہمیشہ بھی۔",
+      caption2: "اعتماد پر بنی ہوئی", caption2Sub: "ہر دکان آپ اور آپ کے گاہکوں کے درمیان اعتماد پر چلتی ہے۔ منشی اس اعتماد کو حقیقی، بینک جیسی سیکیورٹی سے محفوظ رکھتا ہے۔",
+      caption3: "جہاں اعتماد اور ٹیکنالوجی ملتے ہیں", caption3Sub: "ایک جدید ٹول، پرانے انداز میں بنایا گیا — ایمانداری، توجہ اور آپ کے کاروبار کے احترام کے ساتھ۔",
+      caption4: "ہر روپیہ درج", caption4Sub: "ہر اُدھار جو آپ دیتے ہیں، ہر ادائیگی جو ملتی ہے، ہر گاہک جس کی خدمت کرتے ہیں — ہمیشہ ترتیب میں، کبھی گم نہیں۔",
+      caption5: "آپ کا کھاتہ، نئے انداز میں", caption5Sub: "کاغذی رجسٹر سے منشی تک — وہی اعتماد، وہی روایت، مگر کہیں بہتر ٹولز۔",
+      scanReceipt: "رسید/تصویر اسکین کریں", scanning: "تصویر پڑھی جا رہی ہے...", scanFailed: "تصویر پڑھی نہیں جا سکی۔ دوبارہ کوشش کریں یا خود لکھیں۔",
+      speak: "بولیں", listening: "سن رہا ہوں...", skipIntro: "چھوڑیں", scrollHint: "جاری رکھنے کے لیے سکرول کریں",
+      introLoadingText: "تیاری ہو رہی ہے...",
+      itemsLabel: "چیزیں", optional: "اختیاری", itemNamePlaceholder: "چیز",
+      qty: "وزن/تعداد", pricePer: "فی یونٹ قیمت", addItem: "+ شامل کریں", itemsTotal: "کل قیمت",
+    }
+  };
+  function t(key){ return I18N[lang][key]; }
+
+  function isConfigured(){
+    return SUPABASE_URL && SUPABASE_ANON_KEY &&
+      !SUPABASE_URL.includes("YOUR_SUPABASE") && !SUPABASE_ANON_KEY.includes("YOUR_SUPABASE");
+  }
+
+  function fmt(n){
+    const num = Number(n||0);
+    return (lang==='ur' ? "روپے " : "Rs ") + num.toLocaleString('en-PK');
+  }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+  function initials(name){ return name.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase(); }
+  function balanceOf(cust){
+    let bal = Number(cust.opening||0);
+    (cust.transactions||[]).forEach(tr=>{ bal += (tr.type==='udhaar' ? Number(tr.amount) : -Number(tr.amount)); });
+    return bal;
+  }
+
+  const root = document.getElementById('appRoot');
+
+  /* ---------------- SETUP SCREEN (Supabase not configured) ---------------- */
+  function renderSetupScreen(){
+    root.innerHTML = `
+      <div class="center-screen">
+        <div class="setup-card">
+          <h2>${t('setupNeededTitle')}</h2>
+          <p>${t('setupNeededBody')}</p>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------- SIGN-IN SCREEN ---------------- */
+  let scrollVideoHandler = null;
+
+  function isBufferedAt(video, time){
+    const buf = video.buffered;
+    for(let i=0; i<buf.length; i++){
+      if(time >= buf.start(i) && time <= buf.end(i)) return true;
+    }
+    return false;
+  }
+
+  function setupScrollVideo(){
+    if(scrollVideoHandler){
+      window.removeEventListener('scroll', scrollVideoHandler);
+      scrollVideoHandler = null;
+    }
+    if(!SHOW_INTRO_VIDEO) return;
+    const section = document.getElementById('introScrollSection');
+    const video = document.getElementById('introVideo');
+    const card = document.getElementById('authCardOverlay');
+    if(!section || !video) return;
+
+    // Lock the viewport height at setup time. Mobile browsers change
+    // window.innerHeight as the address bar hides/shows on scroll —
+    // recalculating against a live value causes the video/captions to
+    // jump mid-scroll. Locking it keeps the whole scroll math stable.
+    const vh0 = window.innerHeight;
+    section.style.height = (vh0 * 1.6) + 'px';
+    document.querySelector('.intro-sticky').style.height = vh0 + 'px';
+
+    let duration = 0;
+    let videoReady = false;
+    let seekPending = false;
+
+    video.addEventListener('seeking', ()=>{ seekPending = true; });
+    video.addEventListener('seeked', ()=>{ seekPending = false; });
+    // Safety valve: if a browser never fires 'seeked' for some reason,
+    // don't let the whole scrubber lock up waiting for it forever.
+    video.addEventListener('error', ()=>{ seekPending = false; });
+
+    function captureDuration(){
+      if(isFinite(video.duration) && video.duration > 0){
+        duration = video.duration;
+      }
+    }
+
+    // Multiple browsers fire duration availability at different events —
+    // listen to all of them so we never end up stuck at duration=0.
+    video.addEventListener('loadedmetadata', captureDuration);
+    video.addEventListener('durationchange', captureDuration);
+    video.addEventListener('canplay', captureDuration);
+
+    // Safari/Chrome sometimes silently ignore programmatic currentTime
+    // changes until the video has actually started decoding once. A brief
+    // play()+pause() "primes" the decoder so later scroll-driven seeks
+    // actually move the visible frame instead of freezing on frame 0.
+    video.addEventListener('loadeddata', ()=>{
+      captureDuration();
+      if(videoReady) return;
+      videoReady = true;
+      const p = video.play();
+      if(p && p.then){
+        p.then(()=>{ video.pause(); video.currentTime = 0; })
+         .catch(()=>{ /* autoplay blocked — seeking usually still works */ });
+      } else {
+        video.pause();
+      }
+    });
+
+    let ticking = false;
+    const VIDEO_END = 0.90;    // video plays through the first 90% of the scroll
+    const CARD_START = 0.65;   // chips start emerging as the light-burst ending nears
+    const FADE_START = 0.90;   // video begins dissolving away
+    const FADE_END = 0.99;     // fully gone, particles + glass chips remain
+
+    const CAPTIONS = [
+      { id:'cap1', start:0.05, end:0.18, dir:'left' },
+      { id:'cap2', start:0.24, end:0.36, dir:'right' },
+      { id:'cap3', start:0.42, end:0.56, dir:'center' },
+      { id:'cap4', start:0.60, end:0.70, dir:'left' },
+      { id:'cap5', start:0.72, end:0.79, dir:'right' },
+    ];
+    function captionOpacity(progress, start, end){
+      const fadeW = (end - start) * 0.25;
+      if(progress < start || progress > end) return 0;
+      if(progress < start + fadeW) return (progress - start) / fadeW;
+      if(progress > end - fadeW) return (end - progress) / fadeW;
+      return 1;
+    }
+
+    const update = ()=>{
+      ticking = false;
+      const rect = section.getBoundingClientRect();
+      const scrollableDist = section.offsetHeight - vh0;
+      const scrolled = Math.min(Math.max(-rect.top, 0), scrollableDist);
+      const progress = scrollableDist > 0 ? scrolled / scrollableDist : 0;
+
+      if(duration > 0 && isFinite(duration) && !seekPending){
+        const videoProgress = Math.min(progress / VIDEO_END, 1);
+        const target = Math.min(videoProgress * duration, duration - 0.05);
+        if(isFinite(target) && Math.abs(video.currentTime - target) > 0.05 && isBufferedAt(video, target)){
+          try{ video.currentTime = target; }catch(e){ /* ignore transient seek errors */ }
+        }
+      }
+      const videoOpacity = 1 - Math.min(Math.max((progress - FADE_START) / (FADE_END - FADE_START), 0), 1);
+      video.style.opacity = videoOpacity;
+
+      CAPTIONS.forEach(cap=>{
+        const el = document.getElementById(cap.id);
+        if(!el) return;
+        const o = captionOpacity(progress, cap.start, cap.end);
+        el.style.opacity = o;
+        if(cap.dir === 'left'){
+          el.style.transform = `translateY(-50%) translateX(${(1-o)*-50}px)`;
+        } else if(cap.dir === 'right'){
+          el.style.transform = `translateY(-50%) translateX(${(1-o)*50}px)`;
+        } else {
+          el.style.transform = `translate(-50%,-50%) scale(${0.85 + o*0.15})`;
+        }
+      });
+
+      if(card){
+        const cardProgress = Math.min(Math.max((progress - CARD_START) / (0.99 - CARD_START), 0), 1);
+        const eased = cardProgress * cardProgress * (3 - 2*cardProgress); // smoothstep easing
+        card.style.opacity = eased;
+        const scale = 0.25 + eased * 0.75;
+        card.style.transform = `translate(-50%, calc(-50% + ${(1-eased)*14}px)) scale(${scale})`;
+        card.style.pointerEvents = eased > 0.75 ? 'auto' : 'none';
+      }
+    };
+    scrollVideoHandler = ()=>{
+      if(!ticking){ ticking = true; requestAnimationFrame(update); }
+    };
+
+    // Don't let the user start scrubbing until the whole video is actually
+    // downloaded. Seeking into not-yet-buffered content is what was causing
+    // the mid-scroll freezes — waiting once upfront avoids that entirely.
+    const loadingEl = document.getElementById('introLoading');
+    const percentEl = document.getElementById('introLoadPercent');
+    const barEl = document.getElementById('introLoadBar');
+    let loadPollTimer = null;
+
+    function getBufferedPercent(){
+      if(!isFinite(video.duration) || video.duration <= 0) return 0;
+      const buf = video.buffered;
+      if(buf.length === 0) return 0;
+      const bufferedEnd = buf.end(buf.length - 1);
+      return Math.min(100, Math.round((bufferedEnd / video.duration) * 100));
+    }
+
+    function updateLoadUI(){
+      const pct = getBufferedPercent();
+      if(percentEl) percentEl.textContent = pct + '%';
+      if(barEl) barEl.style.width = pct + '%';
+      return pct;
+    }
+
+    function unlockScroll(){
+      if(loadPollTimer){ clearInterval(loadPollTimer); loadPollTimer = null; }
+      if(percentEl) percentEl.textContent = '100%';
+      if(barEl) barEl.style.width = '100%';
+      document.body.classList.remove('intro-loading-lock');
+      if(loadingEl){ loadingEl.classList.add('hide'); setTimeout(()=> loadingEl.remove(), 500); }
+      window.addEventListener('scroll', scrollVideoHandler, { passive:true });
+      update();
+    }
+    function checkFullyBuffered(){
+      if(!isFinite(video.duration) || video.duration <= 0) return false;
+      const buf = video.buffered;
+      return buf.length > 0 && buf.end(buf.length - 1) >= video.duration - 0.5;
+    }
+    document.body.classList.add('intro-loading-lock');
+    if(checkFullyBuffered()){
+      unlockScroll();
+    } else {
+      // Poll continuously — more reliable across browsers than relying
+      // solely on the 'progress' event, which can fire sparsely.
+      loadPollTimer = setInterval(()=>{
+        updateLoadUI();
+        if(checkFullyBuffered()) unlockScroll();
+      }, 150);
+      video.addEventListener('canplaythrough', ()=>{ if(checkFullyBuffered()) unlockScroll(); });
+      // Safety net: never trap the user on the loading screen for more
+      // than a few seconds, even on a slow connection.
+      setTimeout(unlockScroll, 8000);
+    }
+  }
+
+  function spawnParticles(container){
+    if(!container) return;
+    const colors = ['27,42,68', '184,149,106', '107,109,114'];
+    let html = '';
+    for(let i=0; i<16; i++){
+      const size = 60 + Math.random()*90;
+      const left = Math.random()*100;
+      const top = Math.random()*100;
+      const color = colors[i % colors.length];
+      const dur = 14 + Math.random()*10;
+      const delay = -Math.random()*dur;
+      html += `<div class="particle" style="width:${size}px; height:${size}px; left:${left}%; top:${top}%; background:radial-gradient(circle, rgba(${color},.5), rgba(${color},0) 70%); animation-duration:${dur}s; animation-delay:${delay}s;"></div>`;
+    }
+    container.innerHTML = html;
+  }
+
+  function renderSignIn(skipIntroThisTime){
+    const introAlreadySeen = !!localStorage.getItem(INTRO_SEEN_KEY);
+    const showIntro = SHOW_INTRO_VIDEO && !introAlreadySeen && !skipIntroThisTime;
+    // Mark as seen the moment we decide to show it (not only on completion) —
+    // so the branding intro plays once per device, ever, even if the user
+    // skips it or navigates away mid-scroll.
+    if(showIntro){ localStorage.setItem(INTRO_SEEN_KEY, '1'); }
+
+    const authCardInner = `
+          <div class="glass-chip chip-logo">
+            <img src="icons/icon-512.png" alt="Munshi" style="width:100%;height:100%;object-fit:cover; border-radius:50%;">
+          </div>
+          <div class="glass-chip chip-title"><h2>${t('signInTitle')}</h2></div>
+          <button class="glass-chip google-btn" id="googleSignInBtn" disabled>
+            <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.9-2.26 5.36-4.78 7.02l7.73 6c4.51-4.18 7.09-10.36 7.09-17.49z"/><path fill="#FBBC05" d="M10.53 28.59A14.5 14.5 0 0 1 9.5 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.94 23.94 0 0 0 0 24c0 3.86.92 7.51 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+            ${t('signInGoogle')}
+          </button>
+          <div class="glass-chip chip-lang lang-toggle">
+            <button data-lang="en" class="${lang==='en'?'active':''}">EN</button>
+            <button data-lang="ur" class="${lang==='ur'?'active':''}">اردو</button>
+          </div>
+          <div class="glass-chip chip-terms terms-check">
+            <input type="checkbox" id="termsCheckbox">
+            <label for="termsCheckbox">${t('termsText')}</label>
+          </div>
+          <div class="app-version">${APP_VERSION}</div>
+          <div class="brand-credit" style="margin-top:30px;">
+            ${ADCRAFT_WEBSITE_URL ? `<a href="${ADCRAFT_WEBSITE_URL}" target="_blank" style="display:flex; align-items:center; gap:9px; text-decoration:none;">` : ''}
+            <img src="branding/adcraft-logo.png" alt="AdCraft Studio">
+            <div class="bc-text"><div class="bc-made">Made by</div><div class="bc-name">ADCRAFT STUDIO</div></div>
+            ${ADCRAFT_WEBSITE_URL ? `</a>` : ''}
+          </div>`;
+
+    if(showIntro){
+      root.innerHTML = `
+        <button class="intro-skip-btn" id="introSkipBtn" type="button">${t('skipIntro')}</button>
+        <div class="intro-loading" id="introLoading">
+          <div class="loading-lines"><span></span><span></span><span></span><span></span></div>
+          <img class="load-logo" src="icons/icon-512.png" alt="Munshi">
+          <div class="load-percent" id="introLoadPercent">0%</div>
+          <div class="load-bar-track"><div class="load-bar-fill" id="introLoadBar"></div></div>
+          <div class="loading-text">${t('introLoadingText')}</div>
+        </div>
+        <div class="intro-scroll-section" id="introScrollSection">
+          <div class="intro-sticky">
+            <div class="particle-field" id="particleField"></div>
+            <video id="introVideo" muted playsinline preload="auto" src="${INTRO_VIDEO_FILE}"></video>
+            <div class="scroll-caption dir-left" id="cap1"><div class="cap-heading">${t('caption1')}</div><div class="cap-sub">${t('caption1Sub')}</div></div>
+            <div class="scroll-caption dir-right" id="cap2"><div class="cap-heading">${t('caption2')}</div><div class="cap-sub">${t('caption2Sub')}</div></div>
+            <div class="scroll-caption dir-center" id="cap3"><div class="cap-heading">${t('caption3')}</div><div class="cap-sub">${t('caption3Sub')}</div></div>
+            <div class="scroll-caption dir-left" id="cap4"><div class="cap-heading">${t('caption4')}</div><div class="cap-sub">${t('caption4Sub')}</div></div>
+            <div class="scroll-caption dir-right" id="cap5"><div class="cap-heading">${t('caption5')}</div><div class="cap-sub">${t('caption5Sub')}</div></div>
+            <div class="auth-stack" id="authCardOverlay" style="opacity:0;">
+              ${authCardInner}
+            </div>
+          </div>
+        </div>`;
+      spawnParticles(document.getElementById('particleField'));
+    } else {
+      root.innerHTML = `
+        <div class="center-screen">
+          <div class="particle-field" id="particleField"></div>
+          <div class="auth-stack" style="position:relative; transform:none; opacity:1;">${authCardInner}</div>
+        </div>`;
+      spawnParticles(document.getElementById('particleField'));
+    }
+
+    if(showIntro){
+      document.getElementById('introSkipBtn')?.addEventListener('click', ()=>{
+        window.scrollTo(0,0);
+        renderSignIn(true); // re-render straight to the plain sign-in card, no scroll-jacking
+      });
+    }
+
+    setupScrollVideo();
+    document.getElementById('googleSignInBtn').addEventListener('click', async ()=>{
+      await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.href } });
+    });
+    document.getElementById('termsCheckbox').addEventListener('change', (e)=>{
+      document.getElementById('googleSignInBtn').disabled = !e.target.checked;
+    });
+    root.querySelectorAll('.lang-toggle button').forEach(b=>{
+      b.addEventListener('click', ()=>{ setLang(b.dataset.lang); });
+    });
+  }
+
+  function setLang(l){
+    lang = l; localStorage.setItem(LANG_KEY, l);
+    document.getElementById('htmlRoot').setAttribute('lang', l);
+    document.body.classList.toggle('is-urdu', l==='ur');
+    renderApp();
+  }
+
+  /* ---------------- MAIN APP SHELL ---------------- */
+  function renderApp(){
+    if(!session){ renderSignIn(); return; }
+    root.innerHTML = `
+      <header class="top">
+        <div class="wrap">
+          <div class="brand-row">
+            <div class="brand">
+              <div class="mark"><img src="icons/icon-192.png" alt="Munshi" style="width:100%;height:100%;object-fit:cover;"></div>
+              <div>
+                <h1 id="shopTitle"></h1>
+                <p>${t('tagline')}</p>
+              </div>
+            </div>
+            <div class="head-actions">
+              <div class="lang-toggle">
+                <button data-lang="en" class="${lang==='en'?'active':''}">EN</button>
+                <button data-lang="ur" class="${lang==='ur'?'active':''}">اردو</button>
+              </div>
+              <button class="icon-btn" id="editShopBtn" title="${t('editShop')}">✎</button>
+              <button class="icon-btn" id="installBtn" title="Install App" style="display:none;">⬇</button>
+              <button class="icon-btn" id="signOutBtn" title="${t('signOut')}">⎋</button>
+            </div>
+          </div>
+          <div class="totals">
+            <div class="total-card owe"><div class="amt" id="totalOwe">Rs 0</div><div class="lbl">${t('youWillReceive')}</div></div>
+            <div class="total-card settled"><div class="amt" id="totalCustomers">0</div><div class="lbl">${t('totalCustomers')}</div></div>
+          </div>
+        </div>
+      </header>
+      <main class="wrap">
+        <div id="listView">
+          <div class="toolbar">
+            <div class="search-box">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <input type="text" id="searchInput" placeholder="${t('searchPlaceholder')}">
+            </div>
+            <button class="btn-add" id="openAddCustomer">${t('addCustomer')}</button>
+          </div>
+          <div class="list" id="customerList"></div>
+        </div>
+        <div id="detailView" style="display:none;">
+          <button class="back-btn" id="backBtn">← ${t('back')}</button>
+          <div class="detail-head">
+            <h2 id="detailName" style="font-family:'Yeseva One',serif; font-weight:400; font-size:19px;"></h2>
+            <button class="icon-btn" style="background:none;border:1.5px solid var(--paper-line); color:var(--maroon);" id="delCustomerBtn" title="${t('deleteCustomer')}">🗑</button>
+          </div>
+          <p id="detailPhone" style="font-size:13px; color:var(--ink-soft);"></p>
+          <p id="detailCreated" style="font-size:11.5px; color:var(--ink-soft); opacity:.75; margin-top:2px;"></p>
+          <div class="detail-bal" id="detailBalBox"><div class="amt" id="detailAmt">Rs 0</div><div class="lbl" id="detailLbl"></div></div>
+          <div class="txn-actions">
+            <button class="btn btn-primary" id="addUdhaarBtn" style="background:var(--red);">${t('addUdhaar')}</button>
+            <button class="btn btn-primary" id="addPaymentBtn" style="background:var(--green);">${t('addPayment')}</button>
+          </div>
+          <button class="wa-btn" id="waRemindBtn">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.87 9.87 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
+            ${t('waRemind')}
+          </button>
+          <button class="wa-btn" id="printStatementBtn" style="background:var(--maroon); margin-top:8px;">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            ${t('printStatement')}
+          </button>
+          <div class="txn-list" id="txnList"></div>
+        </div>
+      </main>
+      <div class="overlay" id="customerModal">
+        <div class="sheet">
+          <h2>${t('newCustomerTitle')}</h2>
+          <div class="field"><label>${t('name')}</label><input type="text" id="custName" placeholder="${t('namePlaceholder')}"></div>
+          <div class="field"><label>${t('phone')}</label><input type="tel" id="custPhone" placeholder="03xxxxxxxxx"></div>
+          <div class="field"><label>${t('openingBalance')}</label><input type="number" id="custOpening" placeholder="0" min="0"></div>
+          <div class="field"><label>${t('itemsLabel')} <span style="font-weight:400; text-transform:none; color:var(--ink-soft);">(${t('optional')})</span></label>
+            <button type="button" class="scan-btn" id="scanCustReceiptBtn">📷 ${t('scanReceipt')}</button>
+            <input type="file" id="custReceiptInput" accept="image/*" capture="environment" style="display:none;">
+            <div class="item-add-labels"><span>${t('itemNamePlaceholder')}</span><span>${t('qty')}</span><span>${t('pricePer')}</span></div>
+            <div class="item-add-row">
+              <input type="text" id="custItemName" placeholder="${t('itemNamePlaceholder')}">
+              <input type="number" id="custItemQty" placeholder="${t('qty')}" min="1" value="1">
+              <input type="number" id="custItemPrice" placeholder="${t('pricePer')}" min="0">
+              <button type="button" id="addCustItemBtn">${t('addItem')}</button>
+            </div>
+            <div class="item-list" id="custItemList"></div>
+            <div class="item-total-row" id="custItemTotalRow" style="display:none;">
+              <span>${t('itemsTotal')}</span><span id="custItemsTotalAmt">Rs 0</span>
+            </div>
+          </div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="cancelCustomer">${t('cancel')}</button>
+            <button class="btn btn-primary" id="saveCustomer">${t('save')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="txnModal">
+        <div class="sheet">
+          <h2 id="txnModalTitle"></h2>
+          <div class="field"><label>Type</label>
+            <div class="type-toggle">
+              <div class="type-opt udhaar" data-type="udhaar" id="optUdhaar">${t('udhaarGiven')}</div>
+              <div class="type-opt payment" data-type="payment" id="optPayment">${t('paymentReceived')}</div>
+            </div>
+          </div>
+          <div class="field"><label>${t('itemsLabel')} <span style="font-weight:400; text-transform:none; color:var(--ink-soft);">(${t('optional')})</span></label>
+            <button type="button" class="scan-btn" id="scanTxnReceiptBtn">📷 ${t('scanReceipt')}</button>
+            <input type="file" id="txnReceiptInput" accept="image/*" capture="environment" style="display:none;">
+            <div class="item-add-labels"><span>${t('itemNamePlaceholder')}</span><span>${t('qty')}</span><span>${t('pricePer')}</span></div>
+            <div class="item-add-row">
+              <input type="text" id="itemName" placeholder="${t('itemNamePlaceholder')}">
+              <input type="number" id="itemQty" placeholder="${t('qty')}" min="1" value="1">
+              <input type="number" id="itemPrice" placeholder="${t('pricePer')}" min="0">
+              <button type="button" id="addItemBtn">${t('addItem')}</button>
+            </div>
+            <div class="item-list" id="itemList"></div>
+            <div class="item-total-row" id="itemTotalRow" style="display:none;">
+              <span>${t('itemsTotal')}</span><span id="itemsTotalAmt">Rs 0</span>
+            </div>
+          </div>
+          <div class="field"><label>${t('amount')}</label><input type="number" id="txnAmount" placeholder="0" min="1"></div>
+          <div class="field"><label>${t('note')}</label><input type="text" id="txnNote" placeholder="${t('notePlaceholder')}"></div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="cancelTxn">${t('cancel')}</button>
+            <button class="btn btn-primary" id="saveTxn">${t('saveEntry')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="shopModal">
+        <div class="sheet">
+          <h2>${t('shopNameTitle')}</h2>
+          <div class="field"><label>${t('shopNameLabel')}</label><input type="text" id="shopNameInput" placeholder="Munshi"></div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="cancelShop">${t('cancel')}</button>
+            <button class="btn btn-primary" id="saveShop">${t('save')}</button>
+          </div>
+        </div>
+      </div>
+      <footer>
+        <nav class="footer-nav">
+          <a href="./index.html">${t('navHome')}</a>
+          <a href="features.html">${t('navFeatures')}</a>
+          <a href="about.html">${t('navAbout')}</a>
+          <a href="support.html">${t('navSupport')}</a>
+          <a href="privacy.html">${t('navPrivacy')}</a>
+          <a href="terms.html">${t('navTerms')}</a>
+          <a href="contact.html">${t('navContact')}</a>
+        </nav>
+        <div class="footer-copyright">© 2026 ADCRAFT STUDIO</div>
+        <div class="brand-credit">
+          <img src="branding/adcraft-logo.png" alt="AdCraft Studio">
+          <div class="bc-text"><div class="bc-made">Made by</div><div class="bc-name">ADCRAFT STUDIO</div></div>
+        </div>
+        ${ADSENSE_CLIENT_ID ? `
+        <div class="ad-slot">
+          <ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT_ID}" data-ad-slot="${ADSENSE_SLOT_ID}" data-ad-format="auto" data-full-width-responsive="true"></ins>
+        </div>` : ''}
+      </footer>
+      <a class="wa-fab" id="waFabBtn" href="https://wa.me/923138511109" target="_blank" title="WhatsApp">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.29-1.39a9.87 9.87 0 0 0 4.7 1.2h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2z"/></svg>
+      </a>
+      <button class="ai-fab" id="aiFabBtn" title="${t('aiTitle')}"><img src="branding/ai-fab-icon.png" alt="AI"></button>
+      <div class="ai-panel" id="aiPanel">
+        <div class="ai-sheet">
+          <div class="ai-head">
+            <h3>${t('aiTitle')}</h3>
+            <button class="icon-btn" id="aiCloseBtn" style="background:none;border:1.5px solid var(--paper-line);color:var(--maroon);">✕</button>
+          </div>
+          <div class="ai-messages" id="aiMessages"></div>
+          <div class="ai-input-row">
+            <input type="text" id="aiInput" placeholder="${t('aiPlaceholder')}">
+            <button class="mic-btn" id="aiMicBtn" title="${t('speak')}" style="display:none;">🎤</button>
+            <button id="aiSendBtn">➤</button>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.classList.toggle('is-urdu', lang==='ur');
+    wireEvents();
+    renderHeader();
+    renderList('');
+    if(ADSENSE_CLIENT_ID){
+      try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(e){}
+    }
+  }
+
+  function wireEvents(){
+    root.querySelectorAll('.lang-toggle button').forEach(b=> b.addEventListener('click', ()=> setLang(b.dataset.lang)));
+    document.getElementById('signOutBtn').addEventListener('click', async ()=>{ await sb.auth.signOut(); });
+    const installBtn = document.getElementById('installBtn');
+    if(deferredInstallPrompt){
+      installBtn.style.display = 'flex';
+      installBtn.addEventListener('click', async ()=>{
+        deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        installBtn.style.display = 'none';
+      });
+    }
+    document.getElementById('editShopBtn').addEventListener('click', ()=>{
+      document.getElementById('shopNameInput').value = data.shopName || '';
+      document.getElementById('shopModal').classList.add('show');
+    });
+    document.getElementById('cancelShop').addEventListener('click', ()=> document.getElementById('shopModal').classList.remove('show'));
+    document.getElementById('saveShop').addEventListener('click', saveShopName);
+
+    document.getElementById('openAddCustomer').addEventListener('click', ()=>{
+      document.getElementById('custName').value=''; document.getElementById('custPhone').value=''; document.getElementById('custOpening').value='';
+      currentCustomerItems = [];
+      renderCustomerItemList();
+      document.getElementById('custItemName').value=''; document.getElementById('custItemQty').value='1'; document.getElementById('custItemPrice').value='';
+      document.getElementById('custOpening').disabled = false;
+      document.getElementById('customerModal').classList.add('show');
+      setTimeout(()=>document.getElementById('custName').focus(), 50);
+    });
+    document.getElementById('addCustItemBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('custItemName').value.trim();
+      const qty = Number(document.getElementById('custItemQty').value) || 1;
+      const price = Number(document.getElementById('custItemPrice').value);
+      if(!name || !price || price<=0){ alert(t('validAmount')); return; }
+      currentCustomerItems.push({ name, qty, price });
+      document.getElementById('custItemName').value=''; document.getElementById('custItemQty').value='1'; document.getElementById('custItemPrice').value='';
+      renderCustomerItemList();
+      document.getElementById('custItemName').focus();
+    });
+    document.getElementById('cancelCustomer').addEventListener('click', ()=> document.getElementById('customerModal').classList.remove('show'));
+    document.getElementById('saveCustomer').addEventListener('click', saveCustomer);
+
+    document.getElementById('backBtn').addEventListener('click', closeDetail);
+    document.getElementById('delCustomerBtn').addEventListener('click', deleteCustomer);
+    document.getElementById('waRemindBtn').addEventListener('click', sendWaReminder);
+    document.getElementById('printStatementBtn').addEventListener('click', printStatement);
+    document.getElementById('addUdhaarBtn').addEventListener('click', ()=> openTxnModal('udhaar'));
+    document.getElementById('addPaymentBtn').addEventListener('click', ()=> openTxnModal('payment'));
+    document.getElementById('optUdhaar').addEventListener('click', ()=> setTxnType('udhaar'));
+    document.getElementById('optPayment').addEventListener('click', ()=> setTxnType('payment'));
+    document.getElementById('cancelTxn').addEventListener('click', ()=> document.getElementById('txnModal').classList.remove('show'));
+    document.getElementById('saveTxn').addEventListener('click', saveTxn);
+    document.getElementById('addItemBtn').addEventListener('click', ()=>{
+      const name = document.getElementById('itemName').value.trim();
+      const qty = Number(document.getElementById('itemQty').value) || 1;
+      const price = Number(document.getElementById('itemPrice').value);
+      if(!name || !price || price<=0){ alert(t('validAmount')); return; }
+      currentItems.push({ name, qty, price });
+      document.getElementById('itemName').value=''; document.getElementById('itemQty').value='1'; document.getElementById('itemPrice').value='';
+      renderItemList();
+      document.getElementById('itemName').focus();
+    });
+
+    document.getElementById('searchInput').addEventListener('input', e=> renderList(e.target.value));
+
+    document.getElementById('aiFabBtn').addEventListener('click', openAiChat);
+    document.getElementById('aiCloseBtn').addEventListener('click', closeAiChat);
+    document.getElementById('aiSendBtn').addEventListener('click', sendAiChat);
+    document.getElementById('aiInput').addEventListener('keydown', e=>{ if(e.key==='Enter') sendAiChat(); });
+    setupVoice();
+
+    document.getElementById('scanTxnReceiptBtn').addEventListener('click', ()=> document.getElementById('txnReceiptInput').click());
+    document.getElementById('txnReceiptInput').addEventListener('change', (e)=>{
+      const file = e.target.files[0];
+      scanReceipt(file, ()=>currentItems, (v)=>{currentItems=v;}, renderItemList, document.getElementById('scanTxnReceiptBtn'));
+      e.target.value = '';
+    });
+    document.getElementById('scanCustReceiptBtn').addEventListener('click', ()=> document.getElementById('custReceiptInput').click());
+    document.getElementById('custReceiptInput').addEventListener('change', (e)=>{
+      const file = e.target.files[0];
+      scanReceipt(file, ()=>currentCustomerItems, (v)=>{currentCustomerItems=v;}, renderCustomerItemList, document.getElementById('scanCustReceiptBtn'));
+      e.target.value = '';
+    });
+
+    [ 'customerModal','txnModal','shopModal' ].forEach(id=>{
+      document.getElementById(id).addEventListener('click', e=>{ if(e.target.id===id) e.target.classList.remove('show'); });
+    });
+    document.addEventListener('keydown', e=>{
+      if(e.key==='Escape') ['customerModal','txnModal','shopModal'].forEach(id=>document.getElementById(id).classList.remove('show'));
+    });
+  }
+
+  let currentItems = [];
+  let currentCustomerItems = [];
+
+  function renderCustomerItemList(){
+    const listEl = document.getElementById('custItemList');
+    const totalRow = document.getElementById('custItemTotalRow');
+    const totalAmtEl = document.getElementById('custItemsTotalAmt');
+    const openingInput = document.getElementById('custOpening');
+
+    listEl.innerHTML = currentCustomerItems.map((it, idx)=>{
+      const lineTotal = it.qty * it.price;
+      return `
+        <div class="item-row">
+          <span class="item-desc">${escapeHtml(it.name)} × ${it.qty} @ ${fmt(it.price)}</span>
+          <span style="display:flex; align-items:center;">
+            <span class="item-line-amt">${fmt(lineTotal)}</span>
+            <button type="button" class="item-del" data-idx="${idx}">✕</button>
+          </span>
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.item-del').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        currentCustomerItems.splice(Number(btn.dataset.idx), 1);
+        renderCustomerItemList();
+      });
+    });
+
+    if(currentCustomerItems.length > 0){
+      const total = currentCustomerItems.reduce((s,it)=> s + it.qty*it.price, 0);
+      totalRow.style.display = 'flex';
+      totalAmtEl.textContent = fmt(total);
+      openingInput.value = total;
+      openingInput.disabled = true;
+    } else {
+      totalRow.style.display = 'none';
+      openingInput.disabled = false;
+    }
+  }
+
+  function renderItemList(){
+    const listEl = document.getElementById('itemList');
+    const totalRow = document.getElementById('itemTotalRow');
+    const totalAmtEl = document.getElementById('itemsTotalAmt');
+    const amountInput = document.getElementById('txnAmount');
+
+    listEl.innerHTML = currentItems.map((it, idx)=>{
+      const lineTotal = it.qty * it.price;
+      return `
+        <div class="item-row">
+          <span class="item-desc">${escapeHtml(it.name)} × ${it.qty} @ ${fmt(it.price)}</span>
+          <span style="display:flex; align-items:center;">
+            <span class="item-line-amt">${fmt(lineTotal)}</span>
+            <button type="button" class="item-del" data-idx="${idx}">✕</button>
+          </span>
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.item-del').forEach(btn=>{
+      btn.addEventListener('click', ()=>{
+        currentItems.splice(Number(btn.dataset.idx), 1);
+        renderItemList();
+      });
+    });
+
+    if(currentItems.length > 0){
+      const total = currentItems.reduce((s,it)=> s + it.qty*it.price, 0);
+      totalRow.style.display = 'flex';
+      totalAmtEl.textContent = fmt(total);
+      amountInput.value = total;
+      amountInput.disabled = true;
+    } else {
+      totalRow.style.display = 'none';
+      amountInput.disabled = false;
+    }
+  }
+
+  function setTxnType(type){
+    activeTxnType = type;
+    document.getElementById('optUdhaar').classList.toggle('active', type==='udhaar');
+    document.getElementById('optPayment').classList.toggle('active', type==='payment');
+    document.getElementById('txnModalTitle').textContent = type==='udhaar' ? t('udhaarEntry') : t('paymentEntry');
+  }
+  function openTxnModal(type){
+    setTxnType(type);
+    currentItems = [];
+    renderItemList();
+    document.getElementById('itemName').value=''; document.getElementById('itemQty').value='1'; document.getElementById('itemPrice').value='';
+    document.getElementById('txnAmount').disabled = false;
+    document.getElementById('txnAmount').value=''; document.getElementById('txnNote').value='';
+    document.getElementById('txnModal').classList.add('show');
+    setTimeout(()=>document.getElementById('txnAmount').focus(), 50);
+  }
+
+  /* ---------------- RENDER: HEADER + LIST ---------------- */
+  let lastTotalOwe = null;
+  let lastTotalCustomers = null;
+
+  function renderHeader(){
+    const titleEl = document.getElementById('shopTitle');
+    if(titleEl) titleEl.textContent = data.shopName || t('appName');
+    const totalOwe = data.customers.reduce((s,c)=> s + Math.max(balanceOf(c),0), 0);
+    const owEl = document.getElementById('totalOwe');
+    if(owEl){
+      owEl.textContent = fmt(totalOwe);
+      if(lastTotalOwe !== null && lastTotalOwe !== totalOwe){
+        owEl.classList.remove('pulse-update'); void owEl.offsetWidth; owEl.classList.add('pulse-update');
+      }
+      lastTotalOwe = totalOwe;
+    }
+    const custEl = document.getElementById('totalCustomers');
+    if(custEl){
+      custEl.textContent = data.customers.length;
+      if(lastTotalCustomers !== null && lastTotalCustomers !== data.customers.length){
+        custEl.classList.remove('pulse-update'); void custEl.offsetWidth; custEl.classList.add('pulse-update');
+      }
+      lastTotalCustomers = data.customers.length;
+    }
+  }
+
+  function renderList(filter){
+    const listEl = document.getElementById('customerList'); if(!listEl) return;
+    filter = (filter||'').trim().toLowerCase();
+    let custs = data.customers.slice().sort((a,b)=> balanceOf(b) - balanceOf(a));
+    if(filter) custs = custs.filter(c=> c.name.toLowerCase().includes(filter));
+
+    if(custs.length===0){
+      listEl.innerHTML = `<div class="empty"><div class="big">📒</div><p>${data.customers.length===0 ? t('emptyNoCustomers') : t('emptyNoSearch')}</p></div>`;
+      return;
+    }
+    listEl.innerHTML = custs.map((c,idx)=>{
+      const bal = balanceOf(c); const owe = bal>0; const cls = bal===0 ? 'settled' : (owe?'owe':'settled');
+      return `
+        <div class="cust-card ${cls}" tabindex="0" role="button" data-id="${c.id}" style="animation-delay:${Math.min(idx*0.04,0.4)}s;">
+          <div class="avatar">${initials(c.name)}</div>
+          <div class="cust-info"><div class="name">${escapeHtml(c.name)}</div><div class="phone">${c.phone ? escapeHtml(c.phone) : t('noPhone')}</div></div>
+          <div class="cust-bal ${cls}"><div class="amt">${fmt(Math.abs(bal))}</div><div class="tag">${bal===0 ? t('clear') : (owe ? t('baaqiHai') : t('advance'))}</div></div>
+        </div>`;
+    }).join('');
+    listEl.querySelectorAll('.cust-card').forEach(card=>{
+      const open = ()=> openDetail(card.dataset.id);
+      card.addEventListener('click', open);
+      card.addEventListener('keypress', e=>{ if(e.key==='Enter') open(); });
+    });
+  }
+
+  /* ---------------- DETAIL VIEW ---------------- */
+  function openDetail(id){
+    activeCustomerId = id;
+    document.getElementById('listView').style.display = 'none';
+    document.getElementById('detailView').style.display = 'block';
+    renderDetail();
+  }
+  function closeDetail(){
+    activeCustomerId = null;
+    document.getElementById('detailView').style.display = 'none';
+    document.getElementById('listView').style.display = 'block';
+    renderHeader(); renderList(document.getElementById('searchInput').value);
+  }
+  function renderDetail(){
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    if(!c) return closeDetail();
+    document.getElementById('detailName').textContent = c.name;
+    document.getElementById('detailPhone').textContent = c.phone ? '📞 ' + c.phone : '';
+    const createdEl = document.getElementById('detailCreated');
+    if(createdEl && c.created_at){
+      const cd = new Date(c.created_at);
+      const dateStr = cd.toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+      const timeStr = cd.toLocaleTimeString(lang==='ur' ? 'ur-PK' : 'en-PK', {hour:'2-digit', minute:'2-digit'});
+      createdEl.textContent = `${t('customerSince')} ${dateStr}, ${timeStr}`;
+    }
+    const bal = balanceOf(c); const owe = bal>0;
+    const box = document.getElementById('detailBalBox');
+    box.className = 'detail-bal ' + (bal===0?'settled':(owe?'owe':'settled'));
+    document.getElementById('detailAmt').textContent = fmt(Math.abs(bal));
+    document.getElementById('detailLbl').textContent = bal===0 ? t('balanceCleared') : (owe ? t('youWillReceiveLbl') : t('advanceLbl'));
+
+    const txns = (c.transactions||[]).slice().sort((a,b)=> new Date(b.created_at) - new Date(a.created_at));
+    const listEl = document.getElementById('txnList');
+    if(txns.length===0){
+      listEl.innerHTML = `<div class="empty"><p>${t('noEntries')}</p></div>`;
+    } else {
+      listEl.innerHTML = `<div class="txn-date-lbl">${t('history')}</div>` + txns.map((tr,idx)=>{
+        const d = new Date(tr.created_at);
+        const dateStr = d.toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+        const breakdown = (tr.items && tr.items.length>0)
+          ? `<div class="txn-item-breakdown">${tr.items.map(it=> escapeHtml(it.name)+' × '+it.qty+' @ '+fmt(it.price)).join(' · ')}</div>`
+          : '';
+        return `
+          <div class="txn-item ${tr.type}" style="animation-delay:${Math.min(idx*0.04,0.4)}s;">
+            <div class="txn-note"><div>${tr.note ? escapeHtml(tr.note) : (tr.type==='udhaar' ? t('udhaarGiven') : t('paymentReceived'))}</div><div class="t">${dateStr}</div>${breakdown}</div>
+            <div class="txn-amt">${tr.type==='udhaar' ? '+' : '−'} ${fmt(tr.amount)}</div>
+            <button class="txn-del" data-txn="${tr.id}" title="Delete">✕</button>
+          </div>`;
+      }).join('');
+      listEl.querySelectorAll('.txn-del').forEach(btn=>{
+        btn.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          if(confirm(t('deleteEntryConfirm'))) await deleteTxn(btn.dataset.txn);
+        });
+      });
+    }
+  }
+
+  /* ---------------- SUPABASE DATA OPERATIONS ---------------- */
+  async function fetchAllData(){
+    const uid = session.user.id;
+    const { data: profile } = await sb.from('profiles').select('*').eq('user_id', uid).maybeSingle();
+    if(!profile){
+      await sb.from('profiles').insert({ user_id: uid, shop_name: 'Munshi' });
+      data.shopName = 'Munshi';
+    } else {
+      data.shopName = profile.shop_name || 'Munshi';
+    }
+    const { data: customers, error } = await sb.from('customers').select('*, transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
+    if(error){ console.error(error); alert(t('savingError')); return; }
+    data.customers = customers || [];
+  }
+
+  async function saveShopName(){
+    const name = document.getElementById('shopNameInput').value.trim() || 'Munshi';
+    data.shopName = name;
+    document.getElementById('shopModal').classList.remove('show');
+    renderHeader();
+    const { error } = await sb.from('profiles').update({ shop_name: name }).eq('user_id', session.user.id);
+    if(error){ console.error(error); alert(t('savingError')); }
+  }
+
+  async function logActivity(action, customerId, customerName, details){
+    try{
+      await sb.from('activity_log').insert({
+        user_id: session.user.id, customer_id: customerId, customer_name: customerName, action, details
+      });
+    }catch(e){ console.error('activity log failed', e); }
+  }
+
+  async function saveCustomer(){
+    const name = document.getElementById('custName').value.trim();
+    const phone = document.getElementById('custPhone').value.trim();
+    const opening = Number(document.getElementById('custOpening').value) || 0;
+    if(!name){ alert(t('nameRequired')); return; }
+    const itemsPayload = currentCustomerItems.length > 0 ? currentCustomerItems : null;
+    const btn = document.getElementById('saveCustomer'); btn.disabled = true;
+    const { data: inserted, error } = await sb.from('customers')
+      .insert({ user_id: session.user.id, name, phone, opening: itemsPayload ? 0 : opening })
+      .select('*, transactions(*)').single();
+    if(error){ btn.disabled = false; console.error(error); alert(t('savingError')); return; }
+
+    if(itemsPayload){
+      const note = currentCustomerItems.map(it=> `${it.name} x${it.qty}`).join(', ');
+      const { data: firstTxn, error: txnErr } = await sb.from('transactions')
+        .insert({ user_id: session.user.id, customer_id: inserted.id, type: 'udhaar', amount: opening, note, items: itemsPayload })
+        .select().single();
+      if(!txnErr){ inserted.transactions = [firstTxn]; }
+    }
+    btn.disabled = false;
+    data.customers.push(inserted);
+    document.getElementById('customerModal').classList.remove('show');
+    renderHeader(); renderList(document.getElementById('searchInput').value);
+    celebrateSave();
+    logActivity('customer_created', inserted.id, inserted.name, { phone, opening, items: itemsPayload });
+  }
+
+  async function deleteCustomer(){
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    if(!c) return;
+    if(!confirm(t('deleteCustomerConfirm')(c.name))) return;
+    const { error } = await sb.from('customers').update({ deleted_at: new Date().toISOString() }).eq('id', c.id);
+    if(error){ console.error(error); alert(t('savingError')); return; }
+    data.customers = data.customers.filter(x=>x.id!==c.id);
+    closeDetail();
+    logActivity('customer_deleted', c.id, c.name, { phone: c.phone, balance: balanceOf(c) });
+  }
+
+  async function saveTxn(){
+    const amount = Number(document.getElementById('txnAmount').value);
+    let note = document.getElementById('txnNote').value.trim();
+    if(!amount || amount<=0){ alert(t('validAmount')); return; }
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    if(!c) return;
+    const itemsPayload = currentItems.length > 0 ? currentItems : null;
+    if(itemsPayload && !note){
+      note = currentItems.map(it=> `${it.name} x${it.qty}`).join(', ');
+    }
+    const btn = document.getElementById('saveTxn'); btn.disabled = true;
+    const { data: inserted, error } = await sb.from('transactions')
+      .insert({ user_id: session.user.id, customer_id: c.id, type: activeTxnType, amount, note, items: itemsPayload })
+      .select().single();
+    btn.disabled = false;
+    if(error){ console.error(error); alert(t('savingError')); return; }
+    c.transactions = c.transactions || [];
+    c.transactions.push(inserted);
+    document.getElementById('txnModal').classList.remove('show');
+    renderDetail(); renderHeader();
+    celebrateSave();
+    logActivity('transaction_created', c.id, c.name, { type: activeTxnType, amount, note, items: itemsPayload });
+  }
+
+  async function deleteTxn(txnId){
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    const txn = c ? (c.transactions||[]).find(tr=>tr.id===txnId) : null;
+    const { error } = await sb.from('transactions').delete().eq('id', txnId);
+    if(error){ console.error(error); alert(t('savingError')); return; }
+    if(c) c.transactions = (c.transactions||[]).filter(tr=>tr.id!==txnId);
+    renderDetail(); renderHeader();
+    if(c) logActivity('transaction_deleted', c.id, c.name, txn ? { type: txn.type, amount: txn.amount, note: txn.note } : {});
+  }
+
+  /* ---------------- AI CHAT (Munshi) ---------------- */
+  let aiChatHistory = [];
+  let aiChatOpened = false;
+
+  function appendAiMessage(role, text){
+    const el = document.getElementById('aiMessages');
+    const div = document.createElement('div');
+    div.className = 'ai-msg ' + (role==='user' ? 'user' : 'bot');
+    div.textContent = text;
+    el.appendChild(div);
+    el.scrollTop = el.scrollHeight;
+    return div;
+  }
+
+  let aiViewportHandler = null;
+
+  function openAiChat(){
+    const panel = document.getElementById('aiPanel');
+    panel.classList.add('show');
+    if(!aiChatOpened){
+      aiChatOpened = true;
+      appendAiMessage('bot', t('aiWelcome'));
+    }
+    setTimeout(()=> document.getElementById('aiInput').focus(), 100);
+
+    // Keep the panel pinned to the visible area when the iOS keyboard opens/closes
+    if(window.visualViewport){
+      if(aiViewportHandler) window.visualViewport.removeEventListener('resize', aiViewportHandler);
+      aiViewportHandler = ()=>{ panel.style.height = window.visualViewport.height + 'px'; };
+      aiViewportHandler();
+      window.visualViewport.addEventListener('resize', aiViewportHandler);
+    }
+  }
+
+  function closeAiChat(){
+    const panel = document.getElementById('aiPanel');
+    panel.classList.remove('show');
+    panel.style.height = '';
+    if(window.visualViewport && aiViewportHandler){
+      window.visualViewport.removeEventListener('resize', aiViewportHandler);
+      aiViewportHandler = null;
+    }
+  }
+
+  let aiSending = false;
+
+  async function sendAiChat(){
+    if(aiSending) return;
+    const input = document.getElementById('aiInput');
+    const text = input.value.trim();
+    if(!text) return;
+    aiSending = true;
+    input.value = '';
+    input.disabled = true;
+    appendAiMessage('user', text);
+    const typingEl = appendAiMessage('bot', t('aiThinking'));
+    typingEl.classList.add('typing');
+    const sendBtn = document.getElementById('aiSendBtn');
+    sendBtn.disabled = true;
+
+    const customersCtx = data.customers.map(c=>{
+      const recentTxns = (c.transactions||[]).filter(tr=> tr.items && tr.items.length>0)
+        .sort((a,b)=> new Date(b.created_at)-new Date(a.created_at)).slice(0,5);
+      const recentItems = recentTxns.map(tr=>
+        tr.items.map(it=> `${it.name} x${it.qty}`).join(', ')
+      ).join(' | ');
+      return { name: c.name, phone: c.phone||'', balance: balanceOf(c), recentItems };
+    });
+
+    try{
+      const { data: res, error } = await sb.functions.invoke('ai-assistant', {
+        body: { message: text, history: aiChatHistory.slice(-8), customers: customersCtx, shopName: data.shopName, lang }
+      });
+      if(error) throw error;
+      const parsed = typeof res === 'string' ? JSON.parse(res) : res;
+
+      typingEl.remove();
+      appendAiMessage('bot', parsed.reply || '...');
+      aiChatHistory.push({ role:'user', content:text });
+      aiChatHistory.push({ role:'assistant', content: parsed.reply || '' });
+
+      if(parsed.action) await executeAiAction(parsed.action);
+    }catch(e){
+      console.error(e);
+      typingEl.remove();
+      appendAiMessage('bot', t('aiError'));
+    }
+    sendBtn.disabled = false;
+    input.disabled = false;
+    aiSending = false;
+    input.focus();
+  }
+
+  async function executeAiAction(action){
+    try{
+      if(action.type === 'add_customer'){
+        const existing = data.customers.find(x=> x.name.toLowerCase() === String(action.name||'').toLowerCase());
+        if(existing){
+          appendAiMessage('bot', t('aiDuplicateSkipped'));
+          return;
+        }
+        const items = (action.items||[]).filter(it=> it.name);
+        const total = items.length>0 ? items.reduce((s,it)=> s + (Number(it.qty)||1)*(Number(it.price)||0), 0) : (Number(action.opening)||0);
+
+        const { data: inserted, error } = await sb.from('customers')
+          .insert({ user_id: session.user.id, name: action.name, phone: action.phone||'', opening: items.length>0 ? 0 : total })
+          .select('*, transactions(*)').single();
+        if(error) throw error;
+
+        if(items.length>0){
+          const note = items.map(it=> `${it.name} x${it.qty||1}`).join(', ');
+          const { data: firstTxn, error: txnErr } = await sb.from('transactions')
+            .insert({ user_id: session.user.id, customer_id: inserted.id, type: 'udhaar', amount: total, note,
+              items: items.map(it=>({ name: it.name, qty: Number(it.qty)||1, price: Number(it.price)||0 })) })
+            .select().single();
+          if(!txnErr) inserted.transactions = [firstTxn];
+        }
+        data.customers.push(inserted);
+        renderHeader();
+        const searchEl = document.getElementById('searchInput');
+        if(searchEl) renderList(searchEl.value);
+
+      } else if(action.type === 'add_transaction'){
+        const c = data.customers.find(x=> x.name.toLowerCase() === String(action.customer_name||'').toLowerCase());
+        if(!c){ appendAiMessage('bot', t('aiCustomerNotFound')); return; }
+
+        const items = (action.items||[]).filter(it=> it.name);
+        let amount, note, itemsPayload;
+        if(items.length>0){
+          amount = items.reduce((s,it)=> s + (Number(it.qty)||1)*(Number(it.price)||0), 0);
+          note = items.map(it=> `${it.name} x${it.qty||1}`).join(', ');
+          itemsPayload = items.map(it=>({ name: it.name, qty: Number(it.qty)||1, price: Number(it.price)||0 }));
+        } else {
+          amount = Number(action.amount);
+          note = action.note||'';
+          itemsPayload = null;
+        }
+
+        const { data: inserted, error } = await sb.from('transactions')
+          .insert({ user_id: session.user.id, customer_id: c.id, type: action.txn_type, amount, note, items: itemsPayload })
+          .select().single();
+        if(error) throw error;
+        c.transactions = c.transactions || [];
+        c.transactions.push(inserted);
+        renderHeader();
+        if(activeCustomerId === c.id) renderDetail();
+        const searchEl = document.getElementById('searchInput');
+        if(searchEl) renderList(searchEl.value);
+      }
+    }catch(e){
+      console.error(e);
+      appendAiMessage('bot', t('aiError'));
+    }
+  }
+
+  /* ---------------- VOICE INPUT ---------------- */
+  let recognition = null;
+  let isListening = false;
+
+  function setupVoice(){
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const micBtn = document.getElementById('aiMicBtn');
+    if(!SR || !micBtn) return;
+    micBtn.style.display = 'flex';
+    recognition = new SR();
+    recognition.continuous = false;
+    recognition.interimResults = false;
+
+    micBtn.addEventListener('click', ()=>{
+      if(isListening){ recognition.stop(); return; }
+      recognition.lang = lang==='ur' ? 'ur-PK' : 'en-US';
+      try{ recognition.start(); }catch(e){}
+    });
+
+    recognition.addEventListener('start', ()=>{
+      isListening = true;
+      micBtn.classList.add('listening');
+    });
+    recognition.addEventListener('end', ()=>{
+      isListening = false;
+      micBtn.classList.remove('listening');
+    });
+    recognition.addEventListener('result', (e)=>{
+      const transcript = e.results[0][0].transcript;
+      const input = document.getElementById('aiInput');
+      input.value = transcript;
+      input.focus();
+    });
+    recognition.addEventListener('error', ()=>{
+      isListening = false;
+      micBtn.classList.remove('listening');
+    });
+  }
+
+  /* ---------------- RECEIPT SCAN (vision) ---------------- */
+  function fileToDataUrl(file){
+    // Resize large photos via canvas before sending (keeps payload small & reliable on mobile data)
+    const MAX_DIM = 1600;
+    const QUALITY = 0.8;
+    return new Promise((resolve, reject)=>{
+      const reader = new FileReader();
+      reader.onload = ()=>{
+        const img = new Image();
+        img.onload = ()=>{
+          let { width, height } = img;
+          if(width > MAX_DIM || height > MAX_DIM){
+            const scale = MAX_DIM / Math.max(width, height);
+            width = Math.round(width * scale);
+            height = Math.round(height * scale);
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = width; canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+          resolve(canvas.toDataURL('image/jpeg', QUALITY));
+        };
+        img.onerror = ()=> resolve(reader.result); // fallback: send original if resize fails
+        img.src = reader.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function scanReceipt(file, targetItemsArrayGetter, targetItemsArraySetter, rerenderFn, btnEl){
+    if(!file) return;
+    btnEl.classList.add('loading');
+    btnEl.textContent = '⏳ ' + t('scanning');
+    try{
+      const dataUrl = await fileToDataUrl(file);
+      const { data: res, error } = await sb.functions.invoke('ai-assistant', { body: { image: dataUrl } });
+      if(error) throw error;
+      const parsed = typeof res === 'string' ? JSON.parse(res) : res;
+      const items = (parsed.items || []).filter(it=> it.name);
+      if(items.length === 0){ alert(t('scanFailed')); }
+      else{
+        const current = targetItemsArrayGetter();
+        items.forEach(it=> current.push({ name: it.name, qty: Number(it.qty)||1, price: Number(it.price)||0 }));
+        targetItemsArraySetter(current);
+        rerenderFn();
+      }
+    }catch(e){
+      console.error(e);
+      alert(t('scanFailed'));
+    }
+    btnEl.classList.remove('loading');
+    btnEl.textContent = '📷 ' + t('scanReceipt');
+  }
+
+  /* ---------------- CELEBRATION ANIMATION ---------------- */
+  function celebrateSave(){
+    const flash = document.createElement('div');
+    flash.className = 'save-flash';
+    document.body.appendChild(flash);
+    setTimeout(()=> flash.remove(), 550);
+
+    const burst = document.createElement('div');
+    burst.className = 'coin-burst';
+    document.body.appendChild(burst);
+    const coins = ['🪙','💰','₨'];
+    const originX = window.innerWidth / 2;
+    const originY = window.innerHeight - 100;
+    for(let i=0; i<16; i++){
+      const coin = document.createElement('div');
+      coin.className = 'coin';
+      coin.textContent = coins[i % coins.length];
+      const angle = (Math.PI / 180) * (200 + Math.random()*140);
+      const dist = 120 + Math.random()*180;
+      const endX = Math.cos(angle) * dist;
+      const endY = Math.sin(angle) * dist - 100;
+      coin.style.left = originX + 'px';
+      coin.style.top = originY + 'px';
+      coin.style.setProperty('--coin-end', `translate(${endX}px, ${endY}px)`);
+      coin.style.animationDelay = (Math.random()*0.15) + 's';
+      burst.appendChild(coin);
+    }
+    setTimeout(()=> burst.remove(), 1500);
+  }
+
+  function printStatement(){
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    if(!c) return;
+    const bal = balanceOf(c);
+    const txns = (c.transactions||[]).slice().sort((a,b)=> new Date(a.created_at) - new Date(b.created_at));
+    const today = new Date().toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+
+    let rows = txns.map(tr=>{
+      const d = new Date(tr.created_at).toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+      const desc = tr.note || (tr.type==='udhaar' ? t('udhaarGiven') : t('paymentReceived'));
+      const amt = (tr.type==='udhaar' ? '+' : '-') + fmt(tr.amount);
+      return `<tr><td>${escapeHtml(d)}</td><td>${escapeHtml(desc)}</td><td>${amt}</td></tr>`;
+    }).join('');
+    if(c.opening){
+      rows = `<tr><td>-</td><td>Opening Balance</td><td>+${fmt(c.opening)}</td></tr>` + rows;
+    }
+
+    document.getElementById('printArea').innerHTML = `
+      <h1>${escapeHtml(data.shopName || 'Munshi')}</h1>
+      <div class="print-sub">${t('statementTitle')} — ${escapeHtml(c.name)}${c.phone ? ' · '+escapeHtml(c.phone) : ''} · ${today}</div>
+      <table>
+        <thead><tr><th>${t('statementDate')}</th><th>${t('statementDesc')}</th><th>${t('statementAmount')}</th></tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+      <div class="print-total">${t('statementTotal')}: ${fmt(Math.abs(bal))}</div>
+    `;
+    window.print();
+  }
+
+  function sendWaReminder(){
+    const c = data.customers.find(x=>x.id===activeCustomerId);
+    if(!c) return;
+    if(!c.phone){ alert(t('noPhone')); return; }
+    const bal = balanceOf(c);
+    if(bal<=0){ alert(t('noUdhaarLeft')); return; }
+    const shop = data.shopName || 'Munshi';
+    const msg = lang==='ur'
+      ? `السلام علیکم ${c.name}, ${shop} کی طرف سے یاد دہانی: آپ کے ذمے ${fmt(bal)} اُدھار باقی ہے۔ برائے مہربانی جلد ادا کرنے کی زحمت کریں۔ شکریہ۔`
+      : `Assalam-o-Alaikum ${c.name}, reminder from ${shop}: you have ${fmt(bal)} outstanding. Please arrange payment soon. Thank you.`;
+    const phone = (c.phone||'').replace(/[^0-9]/g,'');
+    const waPhone = phone.startsWith('92') ? phone : (phone.startsWith('0') ? '92'+phone.slice(1) : phone);
+    window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
+  }
+
+  /* ---------------- INIT / AUTH LIFECYCLE ---------------- */
+  // Global ripple effect for buttons/cards
+  document.addEventListener('click', (e)=>{
+    const target = e.target.closest('.btn, .btn-add, .icon-btn, .type-opt, .cust-card, .wa-btn, .scan-btn');
+    if(!target) return;
+    const rect = target.getBoundingClientRect();
+    const ripple = document.createElement('span');
+    const size = Math.max(rect.width, rect.height);
+    ripple.className = 'ripple';
+    ripple.style.width = ripple.style.height = size + 'px';
+    ripple.style.left = (e.clientX - rect.left - size/2) + 'px';
+    ripple.style.top = (e.clientY - rect.top - size/2) + 'px';
+    target.appendChild(ripple);
+    setTimeout(()=> ripple.remove(), 600);
+  });
+
+  async function boot(){
+    document.body.classList.toggle('is-urdu', lang==='ur');
+    document.getElementById('htmlRoot').setAttribute('lang', lang);
+
+    if(ADSENSE_CLIENT_ID){
+      const adScript = document.createElement('script');
+      adScript.async = true;
+      adScript.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT_ID}`;
+      adScript.crossOrigin = 'anonymous';
+      document.head.appendChild(adScript);
+    }
+
+    if(!isConfigured()){ renderSetupScreen(); return; }
+
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    const { data: { session: initialSession } } = await sb.auth.getSession();
+    session = initialSession;
+
+    if(session){
+      root.innerHTML = `<div class="loading-dot">${t('loading')}</div>`;
+      await fetchAllData();
+    }
+    renderApp();
+
+    sb.auth.onAuthStateChange(async (event, newSession)=>{
+      session = newSession;
+      if(event === 'SIGNED_IN'){
+        root.innerHTML = `<div class="loading-dot">${t('loading')}</div>`;
+        await fetchAllData();
+        renderApp();
+      } else if(event === 'SIGNED_OUT'){
+        data = { shopName: "Munshi", customers: [] };
+        renderApp();
+      }
+    });
+  }
+
+  boot();
+})();
+</script>
+</body>
+</html>
