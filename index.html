@@ -21,6 +21,16 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Munshi — Digital Udhaar Register</title>
+<meta name="description" content="Munshi is a free digital udhaar (credit ledger) app for Pakistani shopkeepers — track customer balances, payments, and send WhatsApp reminders, all from your phone.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Munshi — Digital Udhaar Register">
+<meta property="og:description" content="Munshi is a free digital udhaar (credit ledger) app for Pakistani shopkeepers — track customer balances, payments, and send WhatsApp reminders, all from your phone.">
+<meta property="og:url" content="https://munshi.hyp.app">
+<meta property="og:image" content="https://munshi.hyp.app/icons/icon-512.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Munshi — Digital Udhaar Register">
+<meta name="twitter:description" content="Munshi is a free digital udhaar (credit ledger) app for Pakistani shopkeepers — track customer balances, payments, and send WhatsApp reminders, all from your phone.">
+<meta name="twitter:image" content="https://munshi.hyp.app/icons/icon-512.png">
 
 <!-- Structured data: helps AI engines and search engines identify Munshi, its developer, and contact channels -->
 <script type="application/ld+json">
@@ -70,7 +80,7 @@
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Yeseva+One&family=Karla:wght@400;500;600;700&family=Noto+Nastaliq+Urdu:wght@600&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.81.1"></script>
 <style>
   :root{
     --maroon:#1B2A44; --maroon-dark:#111B2C;
@@ -114,6 +124,29 @@
   .total-card .amt{ font-family:'Yeseva One', serif; font-size:22px; }
   .total-card .lbl{ font-size:11.5px; color:var(--gold-light); text-transform:uppercase; letter-spacing:.6px; margin-top:2px;}
   .total-card.owe .amt{ color:#F3B8B8; } .total-card.settled .amt{ color:#BFE8C6; }
+
+  .offline-banner{ margin-top:14px; padding:9px 14px; border-radius:9px; font-size:12.5px; font-weight:600; display:flex; align-items:center; gap:8px;
+    background:rgba(255,255,255,.12); border:1px solid rgba(255,255,255,.3); color:#fff; }
+  .offline-banner .dot{ width:8px; height:8px; border-radius:50%; background:#F3B8B8; flex-shrink:0; }
+  .offline-banner.is-syncing .dot{ background:#F6D68A; animation:pulseDot 1s infinite; }
+  .offline-banner .pending{ margin-left:auto; opacity:.8; font-weight:500; }
+  @keyframes pulseDot{ 0%,100%{ opacity:1; } 50%{ opacity:.3; } }
+
+  .section-tabs{ margin-top:18px; display:flex; gap:6px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); border-radius:10px; padding:4px; }
+  .section-tabs .tab-btn{ flex:1; background:none; border:none; color:var(--gold-light); font-size:13px; font-weight:700; padding:9px 10px; border-radius:8px; cursor:pointer; }
+  .section-tabs .tab-btn.active{ background:var(--gold); color:var(--maroon-dark); }
+
+  .sales-profit-card{ margin-top:10px; background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.25); border-radius:12px; padding:12px 14px; }
+  .sp-head{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:10px; }
+  .sp-title{ font-size:12.5px; font-weight:700; color:var(--gold-light); letter-spacing:.2px; }
+  .sp-period-toggle{ display:flex; gap:4px; background:rgba(0,0,0,.15); border-radius:8px; padding:3px; }
+  .sp-period-btn{ background:none; border:none; color:var(--gold-light); font-size:11px; font-weight:700; padding:5px 10px; border-radius:6px; cursor:pointer; opacity:.75; }
+  .sp-period-btn.active{ background:var(--gold); color:var(--maroon-dark); opacity:1; }
+  .sp-stats{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .sp-stat{ text-align:center; }
+  .sp-amt{ font-family:'Yeseva One',serif; font-weight:400; font-size:19px; color:#fff; }
+  .sp-lbl{ font-size:10.5px; color:var(--gold-light); opacity:.85; margin-top:2px; text-transform:uppercase; letter-spacing:.3px; }
+  .sp-margin-hint{ display:block; width:100%; margin-top:9px; background:none; border:1px dashed rgba(255,255,255,.4); color:var(--gold-light); font-size:11px; font-weight:700; padding:6px; border-radius:7px; cursor:pointer; }
 
   .toolbar{ display:flex; gap:10px; margin:22px 0 16px; position:relative; z-index:2; }
   .search-box{ flex:1; position:relative; }
@@ -556,9 +589,281 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       navigator.serviceWorker.register('./sw.js').catch(()=>{});
     });
   }
-  let data = { shopName: "Munshi", customers: [] };
+  let data = { shopName: "Munshi", profitMarginPct: 0, customers: [], suppliers: [] };
   let activeCustomerId = null;
   let activeTxnType = "udhaar";
+  let activeTab = "customers";
+  let statsPeriod = "today";
+  let activeSupplierId = null;
+  let activeSupplierTxnType = "udhaar"; // reuse 'udhaar'/'payment' type values so balanceOf() works unchanged
+  let currentSupplierItems = []; // kept for future item support; not used in v1
+
+  /* ================== OFFLINE MODE (IndexedDB cache + outbox sync) ================== */
+  const IDB_NAME = "munshi_offline_db";
+  const IDB_VERSION = 1;
+  let idbPromise = null;
+  let isOnline = navigator.onLine;
+  let syncing = false;
+  let pendingSyncCount = 0;
+
+  function idbOpen(){
+    if(!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB not supported'));
+    if(idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve, reject)=>{
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+      req.onupgradeneeded = (e)=>{
+        const db = e.target.result;
+        if(!db.objectStoreNames.contains('kv')) db.createObjectStore('kv', { keyPath:'key' });
+        if(!db.objectStoreNames.contains('outbox')) db.createObjectStore('outbox', { keyPath:'id', autoIncrement:true });
+      };
+      req.onsuccess = ()=> resolve(req.result);
+      req.onerror = ()=> reject(req.error);
+    });
+    return idbPromise;
+  }
+  async function idbSet(key, value){
+    const db = await idbOpen();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('kv','readwrite');
+      tx.objectStore('kv').put({ key, value });
+      tx.oncomplete = ()=> resolve();
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }
+  async function idbGet(key){
+    const db = await idbOpen();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('kv','readonly');
+      const req = tx.objectStore('kv').get(key);
+      req.onsuccess = ()=> resolve(req.result ? req.result.value : undefined);
+      req.onerror = ()=> reject(req.error);
+    });
+  }
+  async function outboxAdd(op){
+    const db = await idbOpen();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('outbox','readwrite');
+      tx.objectStore('outbox').add(op);
+      tx.oncomplete = ()=> resolve();
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }
+  async function outboxAll(){
+    const db = await idbOpen();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('outbox','readonly');
+      const req = tx.objectStore('outbox').getAll();
+      req.onsuccess = ()=> resolve(req.result || []);
+      req.onerror = ()=> reject(req.error);
+    });
+  }
+  async function outboxRemove(id){
+    const db = await idbOpen();
+    return new Promise((resolve, reject)=>{
+      const tx = db.transaction('outbox','readwrite');
+      tx.objectStore('outbox').delete(id);
+      tx.oncomplete = ()=> resolve();
+      tx.onerror = ()=> reject(tx.error);
+    });
+  }
+  async function outboxCount(){
+    try{ return (await outboxAll()).length; }catch(e){ return 0; }
+  }
+
+  function tempId(prefix){ return `local_${prefix}_${Date.now()}_${Math.random().toString(36).slice(2,9)}`; }
+  function isTemp(id){ return typeof id === 'string' && id.startsWith('local_'); }
+
+  async function cacheSnapshot(){
+    try{ await idbSet('customers', data.customers); await idbSet('suppliers', data.suppliers); await idbSet('shopName', data.shopName); await idbSet('profitMarginPct', data.profitMarginPct); }
+    catch(e){ console.error('offline cache save failed', e); }
+  }
+  async function loadCachedSnapshot(){
+    try{
+      const customers = await idbGet('customers');
+      const suppliers = await idbGet('suppliers');
+      const shopName = await idbGet('shopName');
+      const margin = await idbGet('profitMarginPct');
+      if(customers) data.customers = customers;
+      if(suppliers) data.suppliers = suppliers;
+      if(shopName) data.shopName = shopName;
+      if(margin !== undefined) data.profitMarginPct = margin;
+    }catch(e){ console.error('offline cache load failed', e); }
+  }
+
+  async function refreshPendingCount(){
+    pendingSyncCount = await outboxCount();
+    updateOfflineBanner();
+  }
+  async function queueOp(op){
+    op.createdAt = Date.now();
+    try{ await outboxAdd(op); }catch(e){ console.error('queueOp failed', e); }
+    await refreshPendingCount();
+  }
+  async function tryCancelPendingCustomerInsert(tempCustomerId){
+    try{
+      const ops = await outboxAll();
+      const match = ops.find(o=> o.type==='customer_insert' && o.payload.tempCustomerId===tempCustomerId);
+      if(match){ await outboxRemove(match.id); await refreshPendingCount(); return true; }
+    }catch(e){ console.error(e); }
+    return false;
+  }
+  async function tryCancelPendingTxnInsert(tempTxnId){
+    try{
+      const ops = await outboxAll();
+      const match = ops.find(o=> o.type==='txn_insert' && o.payload.tempTxnId===tempTxnId);
+      if(match){ await outboxRemove(match.id); await refreshPendingCount(); return true; }
+    }catch(e){ console.error(e); }
+    return false;
+  }
+  async function tryCancelPendingSupplierInsert(tempSupplierId){
+    try{
+      const ops = await outboxAll();
+      const match = ops.find(o=> o.type==='supplier_insert' && o.payload.tempSupplierId===tempSupplierId);
+      if(match){ await outboxRemove(match.id); await refreshPendingCount(); return true; }
+    }catch(e){ console.error(e); }
+    return false;
+  }
+  async function tryCancelPendingSupplierTxnInsert(tempTxnId){
+    try{
+      const ops = await outboxAll();
+      const match = ops.find(o=> o.type==='supplier_txn_insert' && o.payload.tempTxnId===tempTxnId);
+      if(match){ await outboxRemove(match.id); await refreshPendingCount(); return true; }
+    }catch(e){ console.error(e); }
+    return false;
+  }
+
+  function updateOfflineBanner(){
+    const el = document.getElementById('offlineBanner');
+    if(!el) return;
+    const textEl = document.getElementById('offlineBannerText');
+    const pendEl = document.getElementById('offlinePendingCount');
+    if(!isOnline){
+      el.style.display = 'flex'; el.classList.remove('is-syncing');
+      textEl.textContent = t('offlineBanner');
+      pendEl.textContent = pendingSyncCount>0 ? t('pendingCount')(pendingSyncCount) : '';
+    } else if(syncing || pendingSyncCount>0){
+      el.style.display = 'flex'; el.classList.add('is-syncing');
+      textEl.textContent = t('syncingBanner');
+      pendEl.textContent = pendingSyncCount>0 ? t('pendingCount')(pendingSyncCount) : '';
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  async function processOutbox(){
+    if(syncing || !isOnline || !sb || !session) return;
+    syncing = true; updateOfflineBanner();
+    try{
+      const ops = await outboxAll();
+      const idMap = {};
+      for(const op of ops){
+        try{
+          if(op.type === 'shop_name_update'){
+            const upd = { shop_name: op.payload.name };
+            if(op.payload.margin !== undefined) upd.profit_margin_pct = op.payload.margin;
+            await sb.from('profiles').update(upd).eq('user_id', session.user.id);
+          }
+          else if(op.type === 'customer_insert'){
+            const { data: inserted, error } = await sb.from('customers')
+              .insert({ user_id: session.user.id, name: op.payload.name, phone: op.payload.phone, opening: op.payload.opening })
+              .select('*, transactions(*)').single();
+            if(error) throw error;
+            idMap[op.payload.tempCustomerId] = inserted.id;
+            const c = data.customers.find(x=> x.id === op.payload.tempCustomerId);
+            if(c) c.id = inserted.id;
+            if(op.payload.itemsPayload){
+              const note = op.payload.itemsPayload.map(it=> `${it.name} x${it.qty}`).join(', ');
+              const { data: firstTxn, error: txnErr } = await sb.from('transactions')
+                .insert({ user_id: session.user.id, customer_id: inserted.id, type:'udhaar', amount: op.payload.opening, note, items: op.payload.itemsPayload })
+                .select().single();
+              if(!txnErr && firstTxn && c) c.transactions = [firstTxn];
+            }
+            logActivity('customer_created', inserted.id, inserted.name, { phone: op.payload.phone, opening: op.payload.opening, items: op.payload.itemsPayload, syncedFromOffline: true });
+          }
+          else if(op.type === 'customer_delete'){
+            const realId = idMap[op.payload.customerId] || op.payload.customerId;
+            if(!isTemp(realId)){
+              await sb.from('customers').update({ deleted_at: new Date().toISOString() }).eq('id', realId);
+              logActivity('customer_deleted', realId, op.payload.name || '', { phone: op.payload.phone, syncedFromOffline: true });
+            }
+          }
+          else if(op.type === 'txn_insert'){
+            const custRealId = idMap[op.payload.customerId] || op.payload.customerId;
+            const { data: inserted, error } = await sb.from('transactions')
+              .insert({ user_id: session.user.id, customer_id: custRealId, type: op.payload.txnType, amount: op.payload.amount, note: op.payload.note, items: op.payload.itemsPayload })
+              .select().single();
+            if(error) throw error;
+            idMap[op.payload.tempTxnId] = inserted.id;
+            const c = data.customers.find(x=> x.id === custRealId || x.id === op.payload.customerId);
+            if(c){
+              const idx = (c.transactions||[]).findIndex(tr=> tr.id === op.payload.tempTxnId);
+              if(idx>-1) c.transactions[idx] = inserted; else (c.transactions=c.transactions||[]).push(inserted);
+            }
+            logActivity('transaction_created', custRealId, c ? c.name : '', { type: op.payload.txnType, amount: op.payload.amount, note: op.payload.note, items: op.payload.itemsPayload, syncedFromOffline: true });
+          }
+          else if(op.type === 'txn_delete'){
+            const realTxnId = idMap[op.payload.txnId] || op.payload.txnId;
+            if(!isTemp(realTxnId)){
+              await sb.from('transactions').delete().eq('id', realTxnId);
+              const realCustId = idMap[op.payload.customerId] || op.payload.customerId;
+              logActivity('transaction_deleted', realCustId, op.payload.customerName || '', { ...(op.payload.details||{}), syncedFromOffline: true });
+            }
+          }
+          else if(op.type === 'supplier_insert'){
+            const { data: inserted, error } = await sb.from('suppliers')
+              .insert({ user_id: session.user.id, name: op.payload.name, phone: op.payload.phone, opening: op.payload.opening })
+              .select('*, supplier_transactions(*)').single();
+            if(error) throw error;
+            idMap[op.payload.tempSupplierId] = inserted.id;
+            const s = data.suppliers.find(x=> x.id === op.payload.tempSupplierId);
+            if(s) s.id = inserted.id;
+          }
+          else if(op.type === 'supplier_delete'){
+            const realId = idMap[op.payload.supplierId] || op.payload.supplierId;
+            if(!isTemp(realId)) await sb.from('suppliers').update({ deleted_at: new Date().toISOString() }).eq('id', realId);
+          }
+          else if(op.type === 'supplier_txn_insert'){
+            const supRealId = idMap[op.payload.supplierId] || op.payload.supplierId;
+            const { data: inserted, error } = await sb.from('supplier_transactions')
+              .insert({ user_id: session.user.id, supplier_id: supRealId, type: op.payload.txnType, amount: op.payload.amount, note: op.payload.note })
+              .select().single();
+            if(error) throw error;
+            idMap[op.payload.tempTxnId] = inserted.id;
+            const s = data.suppliers.find(x=> x.id === supRealId || x.id === op.payload.supplierId);
+            if(s){
+              const idx = (s.transactions||[]).findIndex(tr=> tr.id === op.payload.tempTxnId);
+              if(idx>-1) s.transactions[idx] = inserted; else (s.transactions=s.transactions||[]).push(inserted);
+            }
+          }
+          else if(op.type === 'supplier_txn_delete'){
+            const realTxnId = idMap[op.payload.txnId] || op.payload.txnId;
+            if(!isTemp(realTxnId)) await sb.from('supplier_transactions').delete().eq('id', realTxnId);
+          }
+          await outboxRemove(op.id);
+        }catch(innerErr){
+          console.error('sync op failed, will retry later', op, innerErr);
+          break; // preserve order — stop here, retry this and remaining ops next pass
+        }
+      }
+    } finally {
+      syncing = false;
+      await refreshPendingCount();
+      await cacheSnapshot();
+      renderHeader();
+      if(document.getElementById('detailView')) renderDetail();
+      const searchEl = document.getElementById('searchInput');
+      renderList(searchEl ? searchEl.value : '');
+      if(document.getElementById('supplierDetailView')) renderSupplierDetail();
+      const supSearchEl = document.getElementById('supplierSearchInput');
+      renderSupplierList(supSearchEl ? supSearchEl.value : '');
+      updateOfflineBanner();
+    }
+  }
+
+  window.addEventListener('online', ()=>{ isOnline = true; updateOfflineBanner(); processOutbox(); });
+  window.addEventListener('offline', ()=>{ isOnline = false; updateOfflineBanner(); });
+  setInterval(()=>{ if(isOnline) processOutbox(); }, 45000);
+  /* ================== END OFFLINE MODE ================== */
 
   const I18N = {
     en: {
@@ -612,6 +917,31 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       introLoadingText: "Preparing your experience...",
       itemsLabel: "Items", optional: "optional", itemNamePlaceholder: "Thing",
       qty: "Weight/Qty", pricePer: "Price Each", addItem: "+ Add", itemsTotal: "Total Price",
+      offlineBanner: "You're offline — changes are saved on this device and will sync automatically.",
+      syncingBanner: "Back online — syncing your changes...",
+      pendingCount: (n)=> `${n} change${n===1?'':'s'} waiting to sync`,
+      tabCustomers: "Customers", tabSuppliers: "Suppliers",
+      addSupplier: "+ New Supplier", newSupplierTitle: "New Supplier",
+      youWillPay: "You Will Pay", totalSuppliers: "Total Suppliers",
+      emptyNoSuppliers: 'No suppliers yet. Tap "New Supplier" to add one.',
+      emptyNoSupplierSearch: "No supplier found with that name.",
+      deleteSupplier: "Delete supplier",
+      deleteSupplierConfirm: (n)=> `Delete "${n}"'s entire ledger? You'll have 30 days to recover it if this was a mistake.`,
+      supplierSince: "Supplier since",
+      youOweLbl: "You Owe Supplier", supplierAdvanceLbl: "You've Overpaid (Advance)", supplierClearedLbl: "Account Settled",
+      addLiya: "+ Maal Liya", addDiya: "+ Payment Diya",
+      liyaEntry: "Maal Liya (Udhaar)", diyaEntry: "Payment Diya",
+      liyaGiven: "Maal Liya", diyaGiven: "Payment Diya",
+      supplierNameRequired: "Please enter supplier name",
+      salesProfitTitle: "Sale & Profit", periodToday: "Today", periodMonth: "This Month",
+      saleLabel: "Sale", profitLabel: "Profit",
+      marginLabel: "Profit Margin %", marginHint: "Set your average profit margin to see an estimated profit alongside your daily/monthly sales on the dashboard.",
+      setMarginPrompt: "Set profit margin %", noSalesYet: "No sales in this period yet.",
+      trashTitle: "Trash (Deleted Items)",
+      trashHint: "Deleted customers and suppliers stay here for 30 days and can be restored. After that they may be permanently removed.",
+      close: "Close", restore: "Restore", trashEmpty: "Trash is empty.",
+      deletedOn: (d)=> `Deleted on ${d}`, daysLeft: (n)=> n<=0 ? "Expires today" : `${n} day${n===1?'':'s'} left to restore`,
+      restoredMsg: "Restored successfully.", trashLoadFailed: "Couldn't load trash. Check your connection.",
     },
     ur: {
       appName: "منشی", tagline: "ڈیجیٹل اُدھار رجسٹر",
@@ -664,6 +994,31 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       introLoadingText: "تیاری ہو رہی ہے...",
       itemsLabel: "چیزیں", optional: "اختیاری", itemNamePlaceholder: "چیز",
       qty: "وزن/تعداد", pricePer: "فی یونٹ قیمت", addItem: "+ شامل کریں", itemsTotal: "کل قیمت",
+      offlineBanner: "آپ آف لائن ہیں — تبدیلیاں اس ڈیوائس پر محفوظ ہیں اور انٹرنیٹ آتے ہی خود بخود سنک ہو جائیں گی۔",
+      syncingBanner: "انٹرنیٹ واپس آ گیا — تبدیلیاں سنک ہو رہی ہیں...",
+      pendingCount: (n)=> `${n} تبدیلی سنک ہونے کی منتظر ہے`,
+      tabCustomers: "کسٹمرز", tabSuppliers: "سپلائرز",
+      addSupplier: "+ نیا سپلائر", newSupplierTitle: "نیا سپلائر",
+      youWillPay: "آپ نے دینا ہے", totalSuppliers: "کل سپلائرز",
+      emptyNoSuppliers: 'ابھی کوئی سپلائر نہیں ہے۔ "نیا سپلائر" پر ٹیپ کریں۔',
+      emptyNoSupplierSearch: "اس نام کا کوئی سپلائر نہیں ملا۔",
+      deleteSupplier: "سپلائر ڈیلیٹ کریں",
+      deleteSupplierConfirm: (n)=> `"${n}" کا پورا کھاتہ ڈیلیٹ کرنا ہے؟ اگر یہ غلطی سے ہوا تو آپ کے پاس 30 دن تک اسے واپس لانے کا موقع ہوگا۔`,
+      supplierSince: "سپلائر بنے",
+      youOweLbl: "آپ نے سپلائر کو دینا ہے", supplierAdvanceLbl: "زیادہ ادائیگی ہو گئی (ایڈوانس)", supplierClearedLbl: "حساب برابر ہے",
+      addLiya: "+ مال لیا", addDiya: "+ پیمنٹ دی",
+      liyaEntry: "مال لیا (اُدھار)", diyaEntry: "پیمنٹ دی",
+      liyaGiven: "مال لیا", diyaGiven: "پیمنٹ دی",
+      supplierNameRequired: "براہ کرم سپلائر کا نام لکھیں",
+      salesProfitTitle: "بکری اور منافع", periodToday: "آج", periodMonth: "اس مہینے",
+      saleLabel: "بکری", profitLabel: "منافع",
+      marginLabel: "منافع فیصد (%)", marginHint: "اپنا اوسط منافع فیصد سیٹ کریں تاکہ ڈیش بورڈ پر روزانہ/ماہانہ بکری کے ساتھ اندازاً منافع بھی نظر آئے۔",
+      setMarginPrompt: "منافع فیصد سیٹ کریں", noSalesYet: "ابھی تک اس مدت میں کوئی بکری نہیں ہوئی۔",
+      trashTitle: "ٹریش (ڈیلیٹ شدہ)",
+      trashHint: "ڈیلیٹ کیے گئے کسٹمرز اور سپلائرز یہاں 30 دن تک محفوظ رہتے ہیں اور واپس لائے جا سکتے ہیں۔ اس کے بعد ہمیشہ کے لیے حذف ہو سکتے ہیں۔",
+      close: "بند کریں", restore: "واپس لائیں", trashEmpty: "ٹریش خالی ہے۔",
+      deletedOn: (d)=> `ڈیلیٹ کیا گیا: ${d}`, daysLeft: (n)=> n<=0 ? "آج آخری دن ہے" : `واپس لانے کے لیے ${n} دن باقی`,
+      restoredMsg: "کامیابی سے واپس لایا گیا۔", trashLoadFailed: "ٹریش لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔",
     }
   };
   function t(key){ return I18N[lang][key]; }
@@ -683,6 +1038,34 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     let bal = Number(cust.opening||0);
     (cust.transactions||[]).forEach(tr=>{ bal += (tr.type==='udhaar' ? Number(tr.amount) : -Number(tr.amount)); });
     return bal;
+  }
+
+  function isWithinPeriod(dateStr, period){
+    const d = new Date(dateStr);
+    const now = new Date();
+    if(period === 'today'){
+      return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth() && d.getDate()===now.getDate();
+    }
+    return d.getFullYear()===now.getFullYear() && d.getMonth()===now.getMonth();
+  }
+  function computeSalesProfit(period){
+    let sale = 0;
+    data.customers.forEach(c=>{
+      (c.transactions||[]).forEach(tr=>{
+        if(tr.type==='udhaar' && isWithinPeriod(tr.created_at, period)) sale += Number(tr.amount)||0;
+      });
+    });
+    const margin = Number(data.profitMarginPct) || 0;
+    const profit = sale * (margin/100);
+    return { sale, profit, margin };
+  }
+  function renderSalesProfit(){
+    const saleEl = document.getElementById('spSaleAmt');
+    if(!saleEl) return;
+    const { sale, profit, margin } = computeSalesProfit(statsPeriod);
+    saleEl.textContent = fmt(sale);
+    document.getElementById('spProfitAmt').textContent = margin>0 ? fmt(profit) : '—';
+    document.getElementById('spMarginHint').style.display = margin>0 ? 'none' : 'block';
   }
 
   const root = document.getElementById('appRoot');
@@ -1015,17 +1398,42 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
                 <button data-lang="ur" class="${lang==='ur'?'active':''}">اردو</button>
               </div>
               <button class="icon-btn" id="editShopBtn" title="${t('editShop')}">✎</button>
+              <button class="icon-btn" id="openTrashBtn" title="${t('trashTitle')}">🗑</button>
               <button class="icon-btn" id="installBtn" title="Install App" style="display:none;">⬇</button>
               <button class="icon-btn" id="signOutBtn" title="${t('signOut')}">⎋</button>
             </div>
           </div>
-          <div class="totals">
+          <div class="section-tabs" id="sectionTabs">
+            <button class="tab-btn active" data-tab="customers" type="button">${t('tabCustomers')}</button>
+            <button class="tab-btn" data-tab="suppliers" type="button">${t('tabSuppliers')}</button>
+          </div>
+          <div class="totals" id="customerTotals">
             <div class="total-card owe"><div class="amt" id="totalOwe">Rs 0</div><div class="lbl">${t('youWillReceive')}</div></div>
             <div class="total-card settled"><div class="amt" id="totalCustomers">0</div><div class="lbl">${t('totalCustomers')}</div></div>
           </div>
+          <div class="sales-profit-card" id="salesProfitCard">
+            <div class="sp-head">
+              <span class="sp-title">${t('salesProfitTitle')}</span>
+              <div class="sp-period-toggle">
+                <button type="button" class="sp-period-btn active" data-period="today">${t('periodToday')}</button>
+                <button type="button" class="sp-period-btn" data-period="month">${t('periodMonth')}</button>
+              </div>
+            </div>
+            <div class="sp-stats">
+              <div class="sp-stat"><div class="sp-amt" id="spSaleAmt">Rs 0</div><div class="sp-lbl">${t('saleLabel')}</div></div>
+              <div class="sp-stat"><div class="sp-amt" id="spProfitAmt">Rs 0</div><div class="sp-lbl">${t('profitLabel')}</div></div>
+            </div>
+            <button type="button" class="sp-margin-hint" id="spMarginHint" style="display:none;">${t('setMarginPrompt')} →</button>
+          </div>
+          <div class="totals" id="supplierTotals" style="display:none;">
+            <div class="total-card owe"><div class="amt" id="totalPayable">Rs 0</div><div class="lbl">${t('youWillPay')}</div></div>
+            <div class="total-card settled"><div class="amt" id="totalSuppliersCount">0</div><div class="lbl">${t('totalSuppliers')}</div></div>
+          </div>
+          <div class="offline-banner" id="offlineBanner" style="display:none;"><span class="dot"></span><span id="offlineBannerText"></span><span class="pending" id="offlinePendingCount"></span></div>
         </div>
       </header>
       <main class="wrap">
+        <div id="customersPanel">
         <div id="listView">
           <div class="toolbar">
             <div class="search-box">
@@ -1058,6 +1466,34 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
             ${t('printStatement')}
           </button>
           <div class="txn-list" id="txnList"></div>
+        </div>
+        </div>
+        <div id="suppliersPanel" style="display:none;">
+          <div id="supplierListView">
+            <div class="toolbar">
+              <div class="search-box">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="supplierSearchInput" placeholder="${t('searchPlaceholder')}">
+              </div>
+              <button class="btn-add" id="openAddSupplier">${t('addSupplier')}</button>
+            </div>
+            <div class="list" id="supplierList"></div>
+          </div>
+          <div id="supplierDetailView" style="display:none;">
+            <button class="back-btn" id="supplierBackBtn">← ${t('back')}</button>
+            <div class="detail-head">
+              <h2 id="supplierDetailName" style="font-family:'Yeseva One',serif; font-weight:400; font-size:19px;"></h2>
+              <button class="icon-btn" style="background:none;border:1.5px solid var(--paper-line); color:var(--maroon);" id="delSupplierBtn" title="${t('deleteSupplier')}">🗑</button>
+            </div>
+            <p id="supplierDetailPhone" style="font-size:13px; color:var(--ink-soft);"></p>
+            <p id="supplierDetailCreated" style="font-size:11.5px; color:var(--ink-soft); opacity:.75; margin-top:2px;"></p>
+            <div class="detail-bal" id="supplierDetailBalBox"><div class="amt" id="supplierDetailAmt">Rs 0</div><div class="lbl" id="supplierDetailLbl"></div></div>
+            <div class="txn-actions">
+              <button class="btn btn-primary" id="addLiyaBtn" style="background:var(--red);">${t('addLiya')}</button>
+              <button class="btn btn-primary" id="addDiyaBtn" style="background:var(--green);">${t('addDiya')}</button>
+            </div>
+            <div class="txn-list" id="supplierTxnList"></div>
+          </div>
         </div>
       </main>
       <div class="overlay" id="customerModal">
@@ -1119,13 +1555,56 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
           </div>
         </div>
       </div>
+      <div class="overlay" id="supplierModal">
+        <div class="sheet">
+          <h2>${t('newSupplierTitle')}</h2>
+          <div class="field"><label>${t('name')}</label><input type="text" id="supName" placeholder="${t('namePlaceholder')}"></div>
+          <div class="field"><label>${t('phone')}</label><input type="tel" id="supPhone" placeholder="03xxxxxxxxx"></div>
+          <div class="field"><label>${t('openingBalance')}</label><input type="number" id="supOpening" placeholder="0" min="0"></div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="cancelSupplier">${t('cancel')}</button>
+            <button class="btn btn-primary" id="saveSupplier">${t('save')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="supplierTxnModal">
+        <div class="sheet">
+          <h2 id="supplierTxnModalTitle"></h2>
+          <div class="field"><label>Type</label>
+            <div class="type-toggle">
+              <div class="type-opt udhaar" data-type="udhaar" id="optLiya">${t('liyaGiven')}</div>
+              <div class="type-opt payment" data-type="payment" id="optDiya">${t('diyaGiven')}</div>
+            </div>
+          </div>
+          <div class="field"><label>${t('amount')}</label><input type="number" id="supplierTxnAmount" placeholder="0" min="1"></div>
+          <div class="field"><label>${t('note')}</label><input type="text" id="supplierTxnNote" placeholder="${t('notePlaceholder')}"></div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="cancelSupplierTxn">${t('cancel')}</button>
+            <button class="btn btn-primary" id="saveSupplierTxn">${t('saveEntry')}</button>
+          </div>
+        </div>
+      </div>
       <div class="overlay" id="shopModal">
         <div class="sheet">
           <h2>${t('shopNameTitle')}</h2>
           <div class="field"><label>${t('shopNameLabel')}</label><input type="text" id="shopNameInput" placeholder="Munshi"></div>
+          <div class="field"><label>${t('marginLabel')} <span style="font-weight:400; text-transform:none; color:var(--ink-soft);">(${t('optional')})</span></label>
+            <input type="number" id="marginInput" placeholder="e.g. 15" min="0" max="100" step="0.5">
+            <p style="font-size:11.5px; color:var(--ink-soft); margin-top:5px; line-height:1.5;">${t('marginHint')}</p>
+          </div>
           <div class="sheet-actions">
             <button class="btn btn-ghost" id="cancelShop">${t('cancel')}</button>
             <button class="btn btn-primary" id="saveShop">${t('save')}</button>
+          </div>
+        </div>
+      </div>
+      <div class="overlay" id="trashModal">
+        <div class="sheet">
+          <h2>${t('trashTitle')}</h2>
+          <p style="font-size:12px; color:var(--ink-soft); margin-top:-6px; margin-bottom:12px; line-height:1.5;">${t('trashHint')}</p>
+          <div id="trashList" style="max-height:55vh; overflow-y:auto;"></div>
+          <div class="sheet-actions">
+            <button class="btn btn-ghost" id="closeTrash">${t('close')}</button>
           </div>
         </div>
       </div>
@@ -1139,7 +1618,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
           <a href="terms.html">${t('navTerms')}</a>
           <a href="contact.html">${t('navContact')}</a>
         </nav>
-        <div class="footer-copyright">© 2026 ADCRAFT STUDIO</div>
+        <div class="footer-copyright" id="footerCopyright">© 2026 ADCRAFT STUDIO</div>
         <div class="brand-credit">
           <img src="branding/adcraft-logo.png" alt="AdCraft Studio">
           <div class="bc-text"><div class="bc-made">Made by</div><div class="bc-name">ADCRAFT STUDIO</div></div>
@@ -1170,8 +1649,10 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     `;
     document.body.classList.toggle('is-urdu', lang==='ur');
     wireEvents();
+    switchTab(activeTab);
     renderHeader();
     renderList('');
+    renderSupplierList('');
     if(ADSENSE_CLIENT_ID){
       try{ (window.adsbygoogle = window.adsbygoogle || []).push({}); }catch(e){}
     }
@@ -1192,10 +1673,48 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     }
     document.getElementById('editShopBtn').addEventListener('click', ()=>{
       document.getElementById('shopNameInput').value = data.shopName || '';
+      document.getElementById('marginInput').value = data.profitMarginPct || '';
       document.getElementById('shopModal').classList.add('show');
     });
     document.getElementById('cancelShop').addEventListener('click', ()=> document.getElementById('shopModal').classList.remove('show'));
     document.getElementById('saveShop').addEventListener('click', saveShopName);
+
+    document.getElementById('openTrashBtn').addEventListener('click', openTrash);
+    document.getElementById('closeTrash').addEventListener('click', ()=> document.getElementById('trashModal').classList.remove('show'));
+
+    document.querySelectorAll('#sectionTabs .tab-btn').forEach(b=> b.addEventListener('click', ()=> switchTab(b.dataset.tab)));
+    const copyEl = document.getElementById('footerCopyright');
+    if(copyEl) copyEl.textContent = `© ${new Date().getFullYear()} ADCRAFT STUDIO`;
+
+    document.querySelectorAll('.sp-period-btn').forEach(b=> b.addEventListener('click', ()=>{
+      statsPeriod = b.dataset.period;
+      document.querySelectorAll('.sp-period-btn').forEach(x=> x.classList.toggle('active', x.dataset.period===statsPeriod));
+      renderSalesProfit();
+    }));
+    document.getElementById('spMarginHint').addEventListener('click', ()=>{
+      document.getElementById('shopNameInput').value = data.shopName || '';
+      document.getElementById('marginInput').value = data.profitMarginPct || '';
+      document.getElementById('shopModal').classList.add('show');
+      setTimeout(()=>document.getElementById('marginInput').focus(), 50);
+    });
+
+    document.getElementById('openAddSupplier').addEventListener('click', ()=>{
+      document.getElementById('supName').value=''; document.getElementById('supPhone').value=''; document.getElementById('supOpening').value='';
+      document.getElementById('supplierModal').classList.add('show');
+      setTimeout(()=>document.getElementById('supName').focus(), 50);
+    });
+    document.getElementById('cancelSupplier').addEventListener('click', ()=> document.getElementById('supplierModal').classList.remove('show'));
+    document.getElementById('saveSupplier').addEventListener('click', saveSupplier);
+
+    document.getElementById('supplierBackBtn').addEventListener('click', closeSupplierDetail);
+    document.getElementById('delSupplierBtn').addEventListener('click', deleteSupplier);
+    document.getElementById('addLiyaBtn').addEventListener('click', ()=> openSupplierTxnModal('udhaar'));
+    document.getElementById('addDiyaBtn').addEventListener('click', ()=> openSupplierTxnModal('payment'));
+    document.getElementById('optLiya').addEventListener('click', ()=> setSupplierTxnType('udhaar'));
+    document.getElementById('optDiya').addEventListener('click', ()=> setSupplierTxnType('payment'));
+    document.getElementById('cancelSupplierTxn').addEventListener('click', ()=> document.getElementById('supplierTxnModal').classList.remove('show'));
+    document.getElementById('saveSupplierTxn').addEventListener('click', saveSupplierTxn);
+    document.getElementById('supplierSearchInput').addEventListener('input', e=> renderSupplierList(e.target.value));
 
     document.getElementById('openAddCustomer').addEventListener('click', ()=>{
       document.getElementById('custName').value=''; document.getElementById('custPhone').value=''; document.getElementById('custOpening').value='';
@@ -1210,7 +1729,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       const name = document.getElementById('custItemName').value.trim();
       const qty = Number(document.getElementById('custItemQty').value) || 1;
       const price = Number(document.getElementById('custItemPrice').value);
-      if(!name || !price || price<=0){ alert(t('validAmount')); return; }
+      if(!name || !price || price<=0 || qty<=0){ alert(t('validAmount')); return; }
       currentCustomerItems.push({ name, qty, price });
       document.getElementById('custItemName').value=''; document.getElementById('custItemQty').value='1'; document.getElementById('custItemPrice').value='';
       renderCustomerItemList();
@@ -1233,7 +1752,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       const name = document.getElementById('itemName').value.trim();
       const qty = Number(document.getElementById('itemQty').value) || 1;
       const price = Number(document.getElementById('itemPrice').value);
-      if(!name || !price || price<=0){ alert(t('validAmount')); return; }
+      if(!name || !price || price<=0 || qty<=0){ alert(t('validAmount')); return; }
       currentItems.push({ name, qty, price });
       document.getElementById('itemName').value=''; document.getElementById('itemQty').value='1'; document.getElementById('itemPrice').value='';
       renderItemList();
@@ -1261,11 +1780,11 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       e.target.value = '';
     });
 
-    [ 'customerModal','txnModal','shopModal' ].forEach(id=>{
+    [ 'customerModal','txnModal','shopModal','supplierModal','supplierTxnModal','trashModal' ].forEach(id=>{
       document.getElementById(id).addEventListener('click', e=>{ if(e.target.id===id) e.target.classList.remove('show'); });
     });
     document.addEventListener('keydown', e=>{
-      if(e.key==='Escape') ['customerModal','txnModal','shopModal'].forEach(id=>document.getElementById(id).classList.remove('show'));
+      if(e.key==='Escape') ['customerModal','txnModal','shopModal','supplierModal','supplierTxnModal','trashModal'].forEach(id=>document.getElementById(id).classList.remove('show'));
     });
   }
 
@@ -1366,6 +1885,8 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
   /* ---------------- RENDER: HEADER + LIST ---------------- */
   let lastTotalOwe = null;
   let lastTotalCustomers = null;
+  let lastTotalPayable = null;
+  let lastTotalSuppliers = null;
 
   function renderHeader(){
     const titleEl = document.getElementById('shopTitle');
@@ -1387,6 +1908,25 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       }
       lastTotalCustomers = data.customers.length;
     }
+    const totalPayable = data.suppliers.reduce((s,c)=> s + Math.max(balanceOf(c),0), 0);
+    const payEl = document.getElementById('totalPayable');
+    if(payEl){
+      payEl.textContent = fmt(totalPayable);
+      if(lastTotalPayable !== null && lastTotalPayable !== totalPayable){
+        payEl.classList.remove('pulse-update'); void payEl.offsetWidth; payEl.classList.add('pulse-update');
+      }
+      lastTotalPayable = totalPayable;
+    }
+    const supCountEl = document.getElementById('totalSuppliersCount');
+    if(supCountEl){
+      supCountEl.textContent = data.suppliers.length;
+      if(lastTotalSuppliers !== null && lastTotalSuppliers !== data.suppliers.length){
+        supCountEl.classList.remove('pulse-update'); void supCountEl.offsetWidth; supCountEl.classList.add('pulse-update');
+      }
+      lastTotalSuppliers = data.suppliers.length;
+    }
+    renderSalesProfit();
+    updateOfflineBanner();
   }
 
   function renderList(filter){
@@ -1473,28 +2013,360 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     }
   }
 
+  /* ---------------- SUPPLIER TAB SWITCH ---------------- */
+  function switchTab(tabName){
+    activeTab = tabName;
+    document.querySelectorAll('#sectionTabs .tab-btn').forEach(b=> b.classList.toggle('active', b.dataset.tab===tabName));
+    document.getElementById('customersPanel').style.display = tabName==='customers' ? 'block' : 'none';
+    document.getElementById('suppliersPanel').style.display = tabName==='suppliers' ? 'block' : 'none';
+    document.getElementById('customerTotals').style.display = tabName==='customers' ? 'grid' : 'none';
+    document.getElementById('supplierTotals').style.display = tabName==='suppliers' ? 'grid' : 'none';
+    document.getElementById('salesProfitCard').style.display = tabName==='customers' ? 'block' : 'none';
+  }
+
+  /* ---------------- SUPPLIER LIST + DETAIL ---------------- */
+  function renderSupplierList(filter){
+    const listEl = document.getElementById('supplierList'); if(!listEl) return;
+    filter = (filter||'').trim().toLowerCase();
+    let sups = data.suppliers.slice().sort((a,b)=> balanceOf(b) - balanceOf(a));
+    if(filter) sups = sups.filter(s=> s.name.toLowerCase().includes(filter));
+
+    if(sups.length===0){
+      listEl.innerHTML = `<div class="empty"><div class="big">🧾</div><p>${data.suppliers.length===0 ? t('emptyNoSuppliers') : t('emptyNoSupplierSearch')}</p></div>`;
+      return;
+    }
+    listEl.innerHTML = sups.map((s,idx)=>{
+      const bal = balanceOf(s); const owe = bal>0; const cls = bal===0 ? 'settled' : (owe?'owe':'settled');
+      return `
+        <div class="cust-card ${cls}" tabindex="0" role="button" data-id="${s.id}" style="animation-delay:${Math.min(idx*0.04,0.4)}s;">
+          <div class="avatar">${initials(s.name)}</div>
+          <div class="cust-info"><div class="name">${escapeHtml(s.name)}</div><div class="phone">${s.phone ? escapeHtml(s.phone) : t('noPhone')}</div></div>
+          <div class="cust-bal ${cls}"><div class="amt">${fmt(Math.abs(bal))}</div><div class="tag">${bal===0 ? t('clear') : (owe ? t('youWillPay') : t('advance'))}</div></div>
+        </div>`;
+    }).join('');
+    listEl.querySelectorAll('.cust-card').forEach(card=>{
+      const open = ()=> openSupplierDetail(card.dataset.id);
+      card.addEventListener('click', open);
+      card.addEventListener('keypress', e=>{ if(e.key==='Enter') open(); });
+    });
+  }
+
+  function openSupplierDetail(id){
+    activeSupplierId = id;
+    document.getElementById('supplierListView').style.display = 'none';
+    document.getElementById('supplierDetailView').style.display = 'block';
+    renderSupplierDetail();
+  }
+  function closeSupplierDetail(){
+    activeSupplierId = null;
+    document.getElementById('supplierDetailView').style.display = 'none';
+    document.getElementById('supplierListView').style.display = 'block';
+    renderHeader(); renderSupplierList(document.getElementById('supplierSearchInput').value);
+  }
+  function renderSupplierDetail(){
+    const s = data.suppliers.find(x=>x.id===activeSupplierId);
+    if(!s) return closeSupplierDetail();
+    document.getElementById('supplierDetailName').textContent = s.name;
+    document.getElementById('supplierDetailPhone').textContent = s.phone ? '📞 ' + s.phone : '';
+    const createdEl = document.getElementById('supplierDetailCreated');
+    if(createdEl && s.created_at){
+      const cd = new Date(s.created_at);
+      const dateStr = cd.toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+      const timeStr = cd.toLocaleTimeString(lang==='ur' ? 'ur-PK' : 'en-PK', {hour:'2-digit', minute:'2-digit'});
+      createdEl.textContent = `${t('supplierSince')} ${dateStr}, ${timeStr}`;
+    }
+    const bal = balanceOf(s); const owe = bal>0;
+    const box = document.getElementById('supplierDetailBalBox');
+    box.className = 'detail-bal ' + (bal===0?'settled':(owe?'owe':'settled'));
+    document.getElementById('supplierDetailAmt').textContent = fmt(Math.abs(bal));
+    document.getElementById('supplierDetailLbl').textContent = bal===0 ? t('supplierClearedLbl') : (owe ? t('youOweLbl') : t('supplierAdvanceLbl'));
+
+    const txns = (s.transactions||[]).slice().sort((a,b)=> new Date(b.created_at) - new Date(a.created_at));
+    const listEl = document.getElementById('supplierTxnList');
+    if(txns.length===0){
+      listEl.innerHTML = `<div class="empty"><p>${t('noEntries')}</p></div>`;
+    } else {
+      listEl.innerHTML = `<div class="txn-date-lbl">${t('history')}</div>` + txns.map((tr,idx)=>{
+        const d = new Date(tr.created_at);
+        const dateStr = d.toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+        return `
+          <div class="txn-item ${tr.type}" style="animation-delay:${Math.min(idx*0.04,0.4)}s;">
+            <div class="txn-note"><div>${tr.note ? escapeHtml(tr.note) : (tr.type==='udhaar' ? t('liyaGiven') : t('diyaGiven'))}</div><div class="t">${dateStr}</div></div>
+            <div class="txn-amt">${tr.type==='udhaar' ? '+' : '−'} ${fmt(tr.amount)}</div>
+            <button class="txn-del" data-txn="${tr.id}" title="Delete">✕</button>
+          </div>`;
+      }).join('');
+      listEl.querySelectorAll('.txn-del').forEach(btn=>{
+        btn.addEventListener('click', async (e)=>{
+          e.stopPropagation();
+          if(confirm(t('deleteEntryConfirm'))) await deleteSupplierTxn(btn.dataset.txn);
+        });
+      });
+    }
+  }
+
+  function setSupplierTxnType(type){
+    activeSupplierTxnType = type;
+    document.getElementById('optLiya').classList.toggle('active', type==='udhaar');
+    document.getElementById('optDiya').classList.toggle('active', type==='payment');
+    document.getElementById('supplierTxnModalTitle').textContent = type==='udhaar' ? t('liyaEntry') : t('diyaEntry');
+  }
+  function openSupplierTxnModal(type){
+    setSupplierTxnType(type);
+    document.getElementById('supplierTxnAmount').value=''; document.getElementById('supplierTxnNote').value='';
+    document.getElementById('supplierTxnModal').classList.add('show');
+    setTimeout(()=>document.getElementById('supplierTxnAmount').focus(), 50);
+  }
+
+  /* ---------------- SUPPLIER DATA OPERATIONS (mirrors customer ops, offline-aware) ---------------- */
+  async function saveSupplier(){
+    const name = document.getElementById('supName').value.trim();
+    const phone = document.getElementById('supPhone').value.trim();
+    const opening = Number(document.getElementById('supOpening').value) || 0;
+    if(!name){ alert(t('supplierNameRequired')); return; }
+    const btn = document.getElementById('saveSupplier'); btn.disabled = true;
+
+    if(isOnline){
+      try{
+        const { data: inserted, error } = await sb.from('suppliers')
+          .insert({ user_id: session.user.id, name, phone, opening })
+          .select('*, supplier_transactions(*)').single();
+        if(error) throw error;
+        inserted.transactions = inserted.supplier_transactions || [];
+        btn.disabled = false;
+        data.suppliers.push(inserted);
+        await cacheSnapshot();
+        document.getElementById('supplierModal').classList.remove('show');
+        renderHeader(); renderSupplierList(document.getElementById('supplierSearchInput').value);
+        celebrateSave();
+        return;
+      }catch(e){ console.error('saveSupplier online failed, queueing offline', e); }
+    }
+
+    const sId = tempId('sup');
+    const insertedLocal = { id: sId, name, phone, opening, created_at: new Date().toISOString(), transactions: [] };
+    await queueOp({ type:'supplier_insert', payload:{ tempSupplierId: sId, name, phone, opening } });
+    btn.disabled = false;
+    data.suppliers.push(insertedLocal);
+    await cacheSnapshot();
+    document.getElementById('supplierModal').classList.remove('show');
+    renderHeader(); renderSupplierList(document.getElementById('supplierSearchInput').value);
+    celebrateSave();
+  }
+
+  async function deleteSupplier(){
+    const s = data.suppliers.find(x=>x.id===activeSupplierId);
+    if(!s) return;
+    if(!confirm(t('deleteSupplierConfirm')(s.name))) return;
+
+    if(isTemp(s.id)){
+      const cancelled = await tryCancelPendingSupplierInsert(s.id);
+      if(!cancelled) await queueOp({ type:'supplier_delete', payload:{ supplierId: s.id } });
+      data.suppliers = data.suppliers.filter(x=>x.id!==s.id);
+      await cacheSnapshot();
+      closeSupplierDetail();
+      return;
+    }
+
+    if(isOnline){
+      try{
+        const { error } = await sb.from('suppliers').update({ deleted_at: new Date().toISOString() }).eq('id', s.id);
+        if(error) throw error;
+        data.suppliers = data.suppliers.filter(x=>x.id!==s.id);
+        await cacheSnapshot();
+        closeSupplierDetail();
+        return;
+      }catch(e){ console.error('deleteSupplier online failed, queueing offline', e); }
+    }
+
+    await queueOp({ type:'supplier_delete', payload:{ supplierId: s.id } });
+    data.suppliers = data.suppliers.filter(x=>x.id!==s.id);
+    await cacheSnapshot();
+    closeSupplierDetail();
+  }
+
+  async function saveSupplierTxn(){
+    const amount = Number(document.getElementById('supplierTxnAmount').value);
+    const note = document.getElementById('supplierTxnNote').value.trim();
+    if(!amount || amount<=0){ alert(t('validAmount')); return; }
+    const s = data.suppliers.find(x=>x.id===activeSupplierId);
+    if(!s) return;
+    const btn = document.getElementById('saveSupplierTxn'); btn.disabled = true;
+
+    if(isOnline && !isTemp(s.id)){
+      try{
+        const { data: inserted, error } = await sb.from('supplier_transactions')
+          .insert({ user_id: session.user.id, supplier_id: s.id, type: activeSupplierTxnType, amount, note })
+          .select().single();
+        if(error) throw error;
+        btn.disabled = false;
+        s.transactions = s.transactions || [];
+        s.transactions.push(inserted);
+        document.getElementById('supplierTxnModal').classList.remove('show');
+        renderSupplierDetail(); renderHeader();
+        celebrateSave();
+        await cacheSnapshot();
+        return;
+      }catch(e){ console.error('saveSupplierTxn online failed, queueing offline', e); }
+    }
+
+    const tId = tempId('suptxn');
+    const insertedLocal = { id: tId, supplier_id: s.id, type: activeSupplierTxnType, amount, note, created_at: new Date().toISOString() };
+    await queueOp({ type:'supplier_txn_insert', payload:{ tempTxnId: tId, supplierId: s.id, txnType: activeSupplierTxnType, amount, note } });
+    btn.disabled = false;
+    s.transactions = s.transactions || [];
+    s.transactions.push(insertedLocal);
+    document.getElementById('supplierTxnModal').classList.remove('show');
+    renderSupplierDetail(); renderHeader();
+    celebrateSave();
+    await cacheSnapshot();
+  }
+
+  async function deleteSupplierTxn(txnId){
+    const s = data.suppliers.find(x=>x.id===activeSupplierId);
+
+    if(isTemp(txnId)){
+      const cancelled = await tryCancelPendingSupplierTxnInsert(txnId);
+      if(!cancelled) await queueOp({ type:'supplier_txn_delete', payload:{ txnId } });
+      if(s) s.transactions = (s.transactions||[]).filter(tr=>tr.id!==txnId);
+      renderSupplierDetail(); renderHeader();
+      await cacheSnapshot();
+      return;
+    }
+
+    if(isOnline){
+      try{
+        const { error } = await sb.from('supplier_transactions').delete().eq('id', txnId);
+        if(error) throw error;
+        if(s) s.transactions = (s.transactions||[]).filter(tr=>tr.id!==txnId);
+        renderSupplierDetail(); renderHeader();
+        await cacheSnapshot();
+        return;
+      }catch(e){ console.error('deleteSupplierTxn online failed, queueing offline', e); }
+    }
+
+    await queueOp({ type:'supplier_txn_delete', payload:{ txnId } });
+    if(s) s.transactions = (s.transactions||[]).filter(tr=>tr.id!==txnId);
+    renderSupplierDetail(); renderHeader();
+    await cacheSnapshot();
+  }
+
+  /* ---------------- TRASH / RESTORE ---------------- */
+  async function openTrash(){
+    document.getElementById('trashModal').classList.add('show');
+    document.getElementById('trashList').innerHTML = `<div class="empty"><p>${t('loading')}</p></div>`;
+    if(!isOnline){
+      document.getElementById('trashList').innerHTML = `<div class="empty"><p>${t('trashLoadFailed')}</p></div>`;
+      return;
+    }
+    try{
+      const uid = session.user.id;
+      const cutoff = new Date(Date.now() - 30*24*60*60*1000).toISOString();
+      const [custRes, supRes] = await Promise.all([
+        sb.from('customers').select('id,name,phone,deleted_at').eq('user_id', uid).not('deleted_at','is',null).gte('deleted_at', cutoff).order('deleted_at', { ascending:false }),
+        sb.from('suppliers').select('id,name,phone,deleted_at').eq('user_id', uid).not('deleted_at','is',null).gte('deleted_at', cutoff).order('deleted_at', { ascending:false })
+      ]);
+      if(custRes.error) throw custRes.error;
+      if(supRes.error) throw supRes.error;
+      renderTrash((custRes.data||[]).map(x=>({...x, kind:'customer'})), (supRes.data||[]).map(x=>({...x, kind:'supplier'})));
+    }catch(e){
+      console.error('openTrash failed', e);
+      document.getElementById('trashList').innerHTML = `<div class="empty"><p>${t('trashLoadFailed')}</p></div>`;
+    }
+  }
+
+  function renderTrash(custs, sups){
+    const all = [...custs, ...sups].sort((a,b)=> new Date(b.deleted_at) - new Date(a.deleted_at));
+    const listEl = document.getElementById('trashList');
+    if(all.length===0){ listEl.innerHTML = `<div class="empty"><p>${t('trashEmpty')}</p></div>`; return; }
+    listEl.innerHTML = all.map(item=>{
+      const deletedAt = new Date(item.deleted_at);
+      const daysUsed = Math.floor((Date.now() - deletedAt.getTime()) / (24*60*60*1000));
+      const daysLeftNum = Math.max(0, 30 - daysUsed);
+      const dateStr = deletedAt.toLocaleDateString(lang==='ur' ? 'ur-PK' : 'en-PK', {day:'numeric', month:'short', year:'numeric'});
+      return `
+        <div class="cust-card" style="cursor:default;">
+          <div class="avatar">${initials(item.name)}</div>
+          <div class="cust-info">
+            <div class="name">${escapeHtml(item.name)} <span style="font-size:10px; opacity:.6;">(${item.kind==='customer' ? t('tabCustomers') : t('tabSuppliers')})</span></div>
+            <div class="phone">${t('deletedOn')(dateStr)} · ${t('daysLeft')(daysLeftNum)}</div>
+          </div>
+          <button type="button" class="btn btn-primary" style="padding:8px 12px; font-size:12px; flex-shrink:0;" data-id="${item.id}" data-kind="${item.kind}">${t('restore')}</button>
+        </div>`;
+    }).join('');
+    listEl.querySelectorAll('button[data-id]').forEach(btn=>{
+      btn.addEventListener('click', ()=> restoreItem(btn.dataset.id, btn.dataset.kind));
+    });
+  }
+
+  async function restoreItem(id, kind){
+    if(!isOnline){ alert(t('trashLoadFailed')); return; }
+    try{
+      const table = kind==='customer' ? 'customers' : 'suppliers';
+      const { error } = await sb.from(table).update({ deleted_at: null }).eq('id', id);
+      if(error) throw error;
+      await fetchAllData();
+      renderHeader();
+      const searchEl = document.getElementById('searchInput');
+      const supSearchEl = document.getElementById('supplierSearchInput');
+      renderList(searchEl ? searchEl.value : '');
+      renderSupplierList(supSearchEl ? supSearchEl.value : '');
+      await cacheSnapshot();
+      celebrateSave();
+      openTrash();
+    }catch(e){
+      console.error('restoreItem failed', e);
+      alert(t('trashLoadFailed'));
+    }
+  }
+
   /* ---------------- SUPABASE DATA OPERATIONS ---------------- */
   async function fetchAllData(){
     const uid = session.user.id;
-    const { data: profile } = await sb.from('profiles').select('*').eq('user_id', uid).maybeSingle();
-    if(!profile){
-      await sb.from('profiles').insert({ user_id: uid, shop_name: 'Munshi' });
-      data.shopName = 'Munshi';
-    } else {
-      data.shopName = profile.shop_name || 'Munshi';
+    try{
+      const { data: profile } = await sb.from('profiles').select('*').eq('user_id', uid).maybeSingle();
+      if(!profile){
+        await sb.from('profiles').insert({ user_id: uid, shop_name: 'Munshi' });
+        data.shopName = 'Munshi';
+        data.profitMarginPct = 0;
+      } else {
+        data.shopName = profile.shop_name || 'Munshi';
+        data.profitMarginPct = Number(profile.profit_margin_pct) || 0;
+      }
+      const { data: customers, error } = await sb.from('customers').select('*, transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
+      if(error) throw error;
+      data.customers = customers || [];
+
+      const { data: suppliers, error: supErr } = await sb.from('suppliers').select('*, supplier_transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
+      if(supErr) throw supErr;
+      data.suppliers = (suppliers || []).map(s=> ({ ...s, transactions: s.supplier_transactions || [] }));
+
+      await cacheSnapshot();
+    }catch(e){
+      console.error('fetchAllData failed — loading from offline cache instead', e);
+      isOnline = false;
+      await loadCachedSnapshot();
     }
-    const { data: customers, error } = await sb.from('customers').select('*, transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
-    if(error){ console.error(error); alert(t('savingError')); return; }
-    data.customers = customers || [];
   }
 
   async function saveShopName(){
     const name = document.getElementById('shopNameInput').value.trim() || 'Munshi';
+    const marginRaw = document.getElementById('marginInput').value;
+    const margin = marginRaw==='' ? 0 : Math.max(0, Math.min(100, Number(marginRaw) || 0));
     data.shopName = name;
+    data.profitMarginPct = margin;
     document.getElementById('shopModal').classList.remove('show');
     renderHeader();
-    const { error } = await sb.from('profiles').update({ shop_name: name }).eq('user_id', session.user.id);
-    if(error){ console.error(error); alert(t('savingError')); }
+    renderSalesProfit();
+    await cacheSnapshot();
+    if(isOnline){
+      try{
+        const { error } = await sb.from('profiles').update({ shop_name: name, profit_margin_pct: margin }).eq('user_id', session.user.id);
+        if(error) throw error;
+        return;
+      }catch(e){ console.error('saveShopName online failed, queueing offline', e); }
+    }
+    await queueOp({ type:'shop_name_update', payload:{ name, margin } });
   }
 
   async function logActivity(action, customerId, customerName, details){
@@ -1512,35 +2384,76 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     if(!name){ alert(t('nameRequired')); return; }
     const itemsPayload = currentCustomerItems.length > 0 ? currentCustomerItems : null;
     const btn = document.getElementById('saveCustomer'); btn.disabled = true;
-    const { data: inserted, error } = await sb.from('customers')
-      .insert({ user_id: session.user.id, name, phone, opening: itemsPayload ? 0 : opening })
-      .select('*, transactions(*)').single();
-    if(error){ btn.disabled = false; console.error(error); alert(t('savingError')); return; }
 
+    if(isOnline){
+      try{
+        const { data: inserted, error } = await sb.from('customers')
+          .insert({ user_id: session.user.id, name, phone, opening: itemsPayload ? 0 : opening })
+          .select('*, transactions(*)').single();
+        if(error) throw error;
+        if(itemsPayload){
+          const note = currentCustomerItems.map(it=> `${it.name} x${it.qty}`).join(', ');
+          const { data: firstTxn, error: txnErr } = await sb.from('transactions')
+            .insert({ user_id: session.user.id, customer_id: inserted.id, type: 'udhaar', amount: opening, note, items: itemsPayload })
+            .select().single();
+          if(!txnErr){ inserted.transactions = [firstTxn]; }
+        }
+        btn.disabled = false;
+        data.customers.push(inserted);
+        await cacheSnapshot();
+        document.getElementById('customerModal').classList.remove('show');
+        renderHeader(); renderList(document.getElementById('searchInput').value);
+        celebrateSave();
+        logActivity('customer_created', inserted.id, inserted.name, { phone, opening, items: itemsPayload });
+        return;
+      }catch(e){ console.error('saveCustomer online failed, queueing offline', e); }
+    }
+
+    const cId = tempId('cust');
+    const insertedLocal = { id: cId, name, phone, opening: itemsPayload ? 0 : opening, created_at: new Date().toISOString(), transactions: [] };
     if(itemsPayload){
       const note = currentCustomerItems.map(it=> `${it.name} x${it.qty}`).join(', ');
-      const { data: firstTxn, error: txnErr } = await sb.from('transactions')
-        .insert({ user_id: session.user.id, customer_id: inserted.id, type: 'udhaar', amount: opening, note, items: itemsPayload })
-        .select().single();
-      if(!txnErr){ inserted.transactions = [firstTxn]; }
+      insertedLocal.transactions = [{ id: tempId('txn'), customer_id: cId, type:'udhaar', amount: opening, note, items: itemsPayload, created_at: new Date().toISOString() }];
     }
+    await queueOp({ type:'customer_insert', payload:{ tempCustomerId: cId, name, phone, opening: itemsPayload ? 0 : opening, itemsPayload } });
     btn.disabled = false;
-    data.customers.push(inserted);
+    data.customers.push(insertedLocal);
+    await cacheSnapshot();
     document.getElementById('customerModal').classList.remove('show');
     renderHeader(); renderList(document.getElementById('searchInput').value);
     celebrateSave();
-    logActivity('customer_created', inserted.id, inserted.name, { phone, opening, items: itemsPayload });
   }
 
   async function deleteCustomer(){
     const c = data.customers.find(x=>x.id===activeCustomerId);
     if(!c) return;
     if(!confirm(t('deleteCustomerConfirm')(c.name))) return;
-    const { error } = await sb.from('customers').update({ deleted_at: new Date().toISOString() }).eq('id', c.id);
-    if(error){ console.error(error); alert(t('savingError')); return; }
+
+    if(isTemp(c.id)){
+      const cancelled = await tryCancelPendingCustomerInsert(c.id);
+      if(!cancelled) await queueOp({ type:'customer_delete', payload:{ customerId: c.id, name: c.name, phone: c.phone } });
+      data.customers = data.customers.filter(x=>x.id!==c.id);
+      await cacheSnapshot();
+      closeDetail();
+      return;
+    }
+
+    if(isOnline){
+      try{
+        const { error } = await sb.from('customers').update({ deleted_at: new Date().toISOString() }).eq('id', c.id);
+        if(error) throw error;
+        data.customers = data.customers.filter(x=>x.id!==c.id);
+        await cacheSnapshot();
+        closeDetail();
+        logActivity('customer_deleted', c.id, c.name, { phone: c.phone, balance: balanceOf(c) });
+        return;
+      }catch(e){ console.error('deleteCustomer online failed, queueing offline', e); }
+    }
+
+    await queueOp({ type:'customer_delete', payload:{ customerId: c.id, name: c.name, phone: c.phone } });
     data.customers = data.customers.filter(x=>x.id!==c.id);
+    await cacheSnapshot();
     closeDetail();
-    logActivity('customer_deleted', c.id, c.name, { phone: c.phone, balance: balanceOf(c) });
   }
 
   async function saveTxn(){
@@ -1554,27 +2467,66 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       note = currentItems.map(it=> `${it.name} x${it.qty}`).join(', ');
     }
     const btn = document.getElementById('saveTxn'); btn.disabled = true;
-    const { data: inserted, error } = await sb.from('transactions')
-      .insert({ user_id: session.user.id, customer_id: c.id, type: activeTxnType, amount, note, items: itemsPayload })
-      .select().single();
+
+    if(isOnline && !isTemp(c.id)){
+      try{
+        const { data: inserted, error } = await sb.from('transactions')
+          .insert({ user_id: session.user.id, customer_id: c.id, type: activeTxnType, amount, note, items: itemsPayload })
+          .select().single();
+        if(error) throw error;
+        btn.disabled = false;
+        c.transactions = c.transactions || [];
+        c.transactions.push(inserted);
+        document.getElementById('txnModal').classList.remove('show');
+        renderDetail(); renderHeader();
+        celebrateSave();
+        await cacheSnapshot();
+        logActivity('transaction_created', c.id, c.name, { type: activeTxnType, amount, note, items: itemsPayload });
+        return;
+      }catch(e){ console.error('saveTxn online failed, queueing offline', e); }
+    }
+
+    const tId = tempId('txn');
+    const insertedLocal = { id: tId, customer_id: c.id, type: activeTxnType, amount, note, items: itemsPayload, created_at: new Date().toISOString() };
+    await queueOp({ type:'txn_insert', payload:{ tempTxnId: tId, customerId: c.id, txnType: activeTxnType, amount, note, itemsPayload } });
     btn.disabled = false;
-    if(error){ console.error(error); alert(t('savingError')); return; }
     c.transactions = c.transactions || [];
-    c.transactions.push(inserted);
+    c.transactions.push(insertedLocal);
     document.getElementById('txnModal').classList.remove('show');
     renderDetail(); renderHeader();
     celebrateSave();
-    logActivity('transaction_created', c.id, c.name, { type: activeTxnType, amount, note, items: itemsPayload });
+    await cacheSnapshot();
   }
 
   async function deleteTxn(txnId){
     const c = data.customers.find(x=>x.id===activeCustomerId);
     const txn = c ? (c.transactions||[]).find(tr=>tr.id===txnId) : null;
-    const { error } = await sb.from('transactions').delete().eq('id', txnId);
-    if(error){ console.error(error); alert(t('savingError')); return; }
+
+    if(isTemp(txnId)){
+      const cancelled = await tryCancelPendingTxnInsert(txnId);
+      if(!cancelled) await queueOp({ type:'txn_delete', payload:{ txnId, customerId: c ? c.id : null, customerName: c ? c.name : '', details: txn ? { type: txn.type, amount: txn.amount, note: txn.note } : {} } });
+      if(c) c.transactions = (c.transactions||[]).filter(tr=>tr.id!==txnId);
+      renderDetail(); renderHeader();
+      await cacheSnapshot();
+      return;
+    }
+
+    if(isOnline){
+      try{
+        const { error } = await sb.from('transactions').delete().eq('id', txnId);
+        if(error) throw error;
+        if(c) c.transactions = (c.transactions||[]).filter(tr=>tr.id!==txnId);
+        renderDetail(); renderHeader();
+        await cacheSnapshot();
+        if(c) logActivity('transaction_deleted', c.id, c.name, txn ? { type: txn.type, amount: txn.amount, note: txn.note } : {});
+        return;
+      }catch(e){ console.error('deleteTxn online failed, queueing offline', e); }
+    }
+
+    await queueOp({ type:'txn_delete', payload:{ txnId, customerId: c ? c.id : null, customerName: c ? c.name : '', details: txn ? { type: txn.type, amount: txn.amount, note: txn.note } : {} } });
     if(c) c.transactions = (c.transactions||[]).filter(tr=>tr.id!==txnId);
     renderDetail(); renderHeader();
-    if(c) logActivity('transaction_deleted', c.id, c.name, txn ? { type: txn.type, amount: txn.amount, note: txn.note } : {});
+    await cacheSnapshot();
   }
 
   /* ---------------- AI CHAT (Munshi) ---------------- */
@@ -1654,11 +2606,16 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       const parsed = typeof res === 'string' ? JSON.parse(res) : res;
 
       typingEl.remove();
-      appendAiMessage('bot', parsed.reply || '...');
+
+      // Run the DB write first, and only show the AI's "done!" reply if it actually
+      // succeeded — otherwise show the specific error instead, so the user never sees
+      // a success message followed by a contradicting error for the same action.
+      let actionOk = true;
+      if(parsed.action) actionOk = await executeAiAction(parsed.action);
+      if(actionOk) appendAiMessage('bot', parsed.reply || '...');
+
       aiChatHistory.push({ role:'user', content:text });
       aiChatHistory.push({ role:'assistant', content: parsed.reply || '' });
-
-      if(parsed.action) await executeAiAction(parsed.action);
     }catch(e){
       console.error(e);
       typingEl.remove();
@@ -1676,7 +2633,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
         const existing = data.customers.find(x=> x.name.toLowerCase() === String(action.name||'').toLowerCase());
         if(existing){
           appendAiMessage('bot', t('aiDuplicateSkipped'));
-          return;
+          return false;
         }
         const items = (action.items||[]).filter(it=> it.name);
         const total = items.length>0 ? items.reduce((s,it)=> s + (Number(it.qty)||1)*(Number(it.price)||0), 0) : (Number(action.opening)||0);
@@ -1698,10 +2655,11 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
         renderHeader();
         const searchEl = document.getElementById('searchInput');
         if(searchEl) renderList(searchEl.value);
+        return true;
 
       } else if(action.type === 'add_transaction'){
         const c = data.customers.find(x=> x.name.toLowerCase() === String(action.customer_name||'').toLowerCase());
-        if(!c){ appendAiMessage('bot', t('aiCustomerNotFound')); return; }
+        if(!c){ appendAiMessage('bot', t('aiCustomerNotFound')); return false; }
 
         const items = (action.items||[]).filter(it=> it.name);
         let amount, note, itemsPayload;
@@ -1725,10 +2683,13 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
         if(activeCustomerId === c.id) renderDetail();
         const searchEl = document.getElementById('searchInput');
         if(searchEl) renderList(searchEl.value);
+        return true;
       }
+      return true; // no action type matched — nothing to fail
     }catch(e){
       console.error(e);
       appendAiMessage('bot', t('aiError'));
+      return false;
     }
   }
 
@@ -1811,7 +2772,12 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       if(error) throw error;
       const parsed = typeof res === 'string' ? JSON.parse(res) : res;
       const items = (parsed.items || []).filter(it=> it.name);
-      if(items.length === 0){ alert(t('scanFailed')); }
+      if(items.length === 0){
+        // Use the backend's specific reason when it provides one (e.g. "price unclear"),
+        // instead of always showing the generic fallback message.
+        const backendNote = parsed.note || parsed.message || parsed.reason || parsed.error;
+        alert(backendNote || t('scanFailed'));
+      }
       else{
         const current = targetItemsArrayGetter();
         items.forEach(it=> current.push({ name: it.name, qty: Number(it.qty)||1, price: Number(it.price)||0 }));
@@ -1870,7 +2836,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       return `<tr><td>${escapeHtml(d)}</td><td>${escapeHtml(desc)}</td><td>${amt}</td></tr>`;
     }).join('');
     if(c.opening){
-      rows = `<tr><td>-</td><td>Opening Balance</td><td>+${fmt(c.opening)}</td></tr>` + rows;
+      rows = `<tr><td>-</td><td>${t('openingBalance')}</td><td>+${fmt(c.opening)}</td></tr>` + rows;
     }
 
     document.getElementById('printArea').innerHTML = `
@@ -1896,7 +2862,13 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       ? `السلام علیکم ${c.name}, ${shop} کی طرف سے یاد دہانی: آپ کے ذمے ${fmt(bal)} اُدھار باقی ہے۔ برائے مہربانی جلد ادا کرنے کی زحمت کریں۔ شکریہ۔`
       : `Assalam-o-Alaikum ${c.name}, reminder from ${shop}: you have ${fmt(bal)} outstanding. Please arrange payment soon. Thank you.`;
     const phone = (c.phone||'').replace(/[^0-9]/g,'');
-    const waPhone = phone.startsWith('92') ? phone : (phone.startsWith('0') ? '92'+phone.slice(1) : phone);
+    // Normalize to Pakistani international format (92XXXXXXXXXX) for wa.me,
+    // handling numbers with or without a leading 0 / country code.
+    let waPhone = phone;
+    if(phone.startsWith('92')) waPhone = phone;
+    else if(phone.startsWith('0')) waPhone = '92' + phone.slice(1);
+    else if(phone.length === 10 && phone.startsWith('3')) waPhone = '92' + phone; // e.g. "3001234567" with no leading 0
+    else waPhone = '92' + phone;
     window.open(`https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}`, '_blank');
   }
 
@@ -1940,6 +2912,8 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
       await fetchAllData();
     }
     renderApp();
+    await refreshPendingCount();
+    if(session) processOutbox();
 
     sb.auth.onAuthStateChange(async (event, newSession)=>{
       session = newSession;
@@ -1947,8 +2921,10 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
         root.innerHTML = `<div class="loading-dot">${t('loading')}</div>`;
         await fetchAllData();
         renderApp();
+        await refreshPendingCount();
+        processOutbox();
       } else if(event === 'SIGNED_OUT'){
-        data = { shopName: "Munshi", customers: [] };
+        data = { shopName: "Munshi", profitMarginPct: 0, customers: [], suppliers: [] };
         renderApp();
       }
     });
