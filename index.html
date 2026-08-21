@@ -95,14 +95,14 @@
   *{box-sizing:border-box; margin:0; padding:0;}
   html,body{height:100%; scroll-behavior:smooth;}
   body{
-    background: linear-gradient(180deg, var(--maroon) 0px, var(--maroon) 210px, var(--paper) 210px, var(--paper) 100%);
+    background: var(--paper);
     font-family:'Karla', sans-serif; color:var(--ink); min-height:100vh; padding-bottom:60px;
   }
   body.is-urdu{ font-family:'Noto Nastaliq Urdu', 'Karla', sans-serif; }
   body.is-urdu .brand h1, body.is-urdu .sheet h2, body.is-urdu .detail-head h2, body.is-urdu .total-card .amt, body.is-urdu .detail-bal .amt{ font-family:'Noto Nastaliq Urdu','Yeseva One', serif; }
   .wrap{ max-width:640px; margin:0 auto; padding:0 18px; }
 
-  header.top{ padding:26px 0 22px; color:var(--paper); position:relative; }
+  header.top{ background:var(--maroon); padding:26px 0 22px; color:var(--paper); position:relative; }
   header.top::after{ content:""; position:absolute; left:0; right:0; bottom:-1px; height:14px;
     background: repeating-linear-gradient(90deg, var(--gold) 0 10px, transparent 10px 20px); opacity:.9; }
   .brand-row{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
@@ -2321,29 +2321,43 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
   }
 
   /* ---------------- SUPABASE DATA OPERATIONS ---------------- */
+  function withTimeout(promise, ms, label){
+    return Promise.race([
+      promise,
+      new Promise((_, reject)=> setTimeout(()=> reject(new Error((label||'request')+' timed out')), ms))
+    ]);
+  }
+
   async function fetchAllData(){
     const uid = session.user.id;
     try{
-      const { data: profile } = await sb.from('profiles').select('*').eq('user_id', uid).maybeSingle();
-      if(!profile){
+      // Fire all three requests together instead of one-after-another, and give
+      // up after 15s (falling back to the offline cache) so the app never sits
+      // on the loading screen forever if one request stalls.
+      const [profileRes, customersRes, suppliersRes] = await withTimeout(Promise.all([
+        sb.from('profiles').select('*').eq('user_id', uid).maybeSingle(),
+        sb.from('customers').select('*, transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true }),
+        sb.from('suppliers').select('*, supplier_transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true })
+      ]), 15000, 'fetchAllData');
+
+      if(!profileRes.data){
         await sb.from('profiles').insert({ user_id: uid, shop_name: 'Munshi' });
         data.shopName = 'Munshi';
         data.profitMarginPct = 0;
       } else {
-        data.shopName = profile.shop_name || 'Munshi';
-        data.profitMarginPct = Number(profile.profit_margin_pct) || 0;
+        data.shopName = profileRes.data.shop_name || 'Munshi';
+        data.profitMarginPct = Number(profileRes.data.profit_margin_pct) || 0;
       }
-      const { data: customers, error } = await sb.from('customers').select('*, transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
-      if(error) throw error;
-      data.customers = customers || [];
 
-      const { data: suppliers, error: supErr } = await sb.from('suppliers').select('*, supplier_transactions(*)').eq('user_id', uid).is('deleted_at', null).order('created_at', { ascending:true });
-      if(supErr) throw supErr;
-      data.suppliers = (suppliers || []).map(s=> ({ ...s, transactions: s.supplier_transactions || [] }));
+      if(customersRes.error) throw customersRes.error;
+      data.customers = customersRes.data || [];
+
+      if(suppliersRes.error) throw suppliersRes.error;
+      data.suppliers = (suppliersRes.data || []).map(s=> ({ ...s, transactions: s.supplier_transactions || [] }));
 
       await cacheSnapshot();
     }catch(e){
-      console.error('fetchAllData failed — loading from offline cache instead', e);
+      console.error('fetchAllData failed or timed out — loading from offline cache instead', e);
       isOnline = false;
       await loadCachedSnapshot();
     }
@@ -2599,9 +2613,9 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     });
 
     try{
-      const { data: res, error } = await sb.functions.invoke('ai-assistant', {
+      const { data: res, error } = await withTimeout(sb.functions.invoke('ai-assistant', {
         body: { message: text, history: aiChatHistory.slice(-8), customers: customersCtx, shopName: data.shopName, lang }
-      });
+      }), 25000, 'ai-assistant');
       if(error) throw error;
       const parsed = typeof res === 'string' ? JSON.parse(res) : res;
 
@@ -2768,7 +2782,7 @@ const INTRO_SEEN_KEY = "munshi_intro_seen"; // once set, intro never plays again
     btnEl.textContent = '⏳ ' + t('scanning');
     try{
       const dataUrl = await fileToDataUrl(file);
-      const { data: res, error } = await sb.functions.invoke('ai-assistant', { body: { image: dataUrl } });
+      const { data: res, error } = await withTimeout(sb.functions.invoke('ai-assistant', { body: { image: dataUrl } }), 30000, 'ai-assistant');
       if(error) throw error;
       const parsed = typeof res === 'string' ? JSON.parse(res) : res;
       const items = (parsed.items || []).filter(it=> it.name);
